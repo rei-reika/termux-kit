@@ -3,7 +3,7 @@
 
 set -eu
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 REPO_URL="https://github.com/rei-reika/termux-kit"
 KIT_DIR="${TERMUX_KIT_HOME:-$HOME/.local/share/termux-kit}"
 
@@ -42,6 +42,7 @@ Usage:
 Commands:
   welcome [opts]       Replay the Cyber-HUD welcome animation (--fast, --static, --theme <name>)
   theme <name>         Preview and save default theme (cyber | matrix | aurora | ember | synth | random)
+  prompt <style>       Switch PS1 prompt style (hud | compact) for both Zsh and Bash
   stats                Show your top 15 personalized learned commands
   sync                 Re-sync personal suggestions from .zsh_history & .bash_history
   status               Show installation health, locale, theme, and learned count
@@ -70,6 +71,34 @@ cmd_theme() {
     cmd_welcome --set-theme "$1"
 }
 
+cmd_prompt() {
+    style="${1:-}"
+    case "$style" in
+        hud|compact) ;;
+        *)
+            printf 'Usage: termux-kit prompt <hud|compact>\n' >&2
+            printf '  hud      2-line Cyber-HUD PS1 (╭─ env ▸ path / ╰─❯)\n' >&2
+            printf '  compact  1-line compact PS1 ([env] path ❯)\n' >&2
+            exit 1
+            ;;
+    esac
+    conf_dir="$HOME/.termux"
+    if [ ! -d "$conf_dir" ] && ! is_termux; then
+        conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit"
+    fi
+    mkdir -p "$conf_dir"
+    conf_file="$conf_dir/welcome.conf"
+    tmp_f="${conf_file}.tmp.$$"
+    if [ -f "$conf_file" ]; then
+        grep -v '^prompt=' "$conf_file" > "$tmp_f" 2>/dev/null || true
+    else
+        : > "$tmp_f"
+    fi
+    printf 'prompt=%s\n' "$style" >> "$tmp_f"
+    mv "$tmp_f" "$conf_file"
+    printf '✓ PS1 prompt style set to: %s (takes effect on next prompt)\n' "$style"
+}
+
 cmd_status() {
     env_name="Linux / PRoot"
     is_termux && env_name="Android Termux"
@@ -77,9 +106,12 @@ cmd_status() {
     conf_file="$HOME/.termux/welcome.conf"
     [ ! -f "$conf_file" ] && conf_file="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.conf"
     theme="cyber (default)"
+    pstyle="hud (default)"
     if [ -f "$conf_file" ]; then
         t="$(grep '^theme=' "$conf_file" 2>/dev/null | head -n 1 | cut -d= -f2)"
         [ -n "$t" ] && theme="$t"
+        ps_val="$(grep '^prompt=' "$conf_file" 2>/dev/null | head -n 1 | cut -d= -f2)"
+        [ -n "$ps_val" ] && pstyle="$ps_val"
     fi
 
     db_file="${XDG_DATA_HOME:-$HOME/.local/share}/zsh-smart/freq.tsv"
@@ -95,7 +127,7 @@ cmd_status() {
     [ -f "$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh" ] && plugin_status="installed"
 
     prompt_status="not installed"
-    [ -f "$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh" ] && prompt_status="Cyber-HUD (theme-synced)"
+    [ -f "$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh" ] && prompt_status="Cyber-HUD PS1 (style: $pstyle, Zsh+Bash)"
 
     printf 'termux-kit v%s\n' "$VERSION"
     printf '  Environment  : %s\n' "$env_name"
@@ -103,7 +135,7 @@ cmd_status() {
     printf '  Locale       : LANG=%s LC_CTYPE=%s\n' "${LANG:-unset}" "${LC_CTYPE:-unset}"
     printf '  Theme        : %s\n' "$theme"
     printf '  MOTD hook    : %s\n' "$motd_status"
-    printf '  Zsh Prompt   : %s\n' "$prompt_status"
+    printf '  PS1 Prompt   : %s\n' "$prompt_status"
     printf '  Smart-Suggest: %s (%s learned commands)\n' "$plugin_status" "$learned"
     printf '  Repo         : %s\n' "$REPO_URL"
 }
@@ -152,6 +184,7 @@ SUBCMD="${1:-welcome}"
 case "$SUBCMD" in
     welcome)       cmd_welcome "$@" ;;
     theme)         cmd_theme "$@" ;;
+    prompt)        cmd_prompt "$@" ;;
     stats)         cmd_stats "$@" ;;
     sync)          cmd_sync "$@" ;;
     status)        cmd_status "$@" ;;

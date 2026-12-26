@@ -214,6 +214,8 @@ if [ "$INSTALL_SUGGEST" -eq 1 ]; then
        "$PLUG_DIR/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh"
     cp "$SRC_DIR/src/prompt/cyber-prompt.zsh" \
        "$PLUG_DIR/termux-kit-prompt/cyber-prompt.zsh"
+    cp "$SRC_DIR/src/prompt/cyber-prompt.bash" \
+       "$PLUG_DIR/termux-kit-prompt/cyber-prompt.bash"
 
     # Optional: install zsh-syntax-highlighting if git is available and plugin not yet present
     if [ ! -d "$PLUG_DIR/zsh-syntax-highlighting" ] && command -v git >/dev/null 2>&1; then
@@ -263,7 +265,18 @@ if [[ -f \"\$HOME/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.z
     source \"\$HOME/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh\"
 fi"
     upsert_block "$HOME/.zshrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$ZSHRC_BLOCK"
-    ok "Configured ~/.zshenv and ~/.zshrc (idempotent managed block)"
+
+    # Also configure matching Cyber-HUD PS1 for Bash sessions (~/.bashrc)
+    BASHRC_BLOCK="case \"\${LC_ALL:-\${LC_CTYPE:-\${LANG:-}}}\" in
+    *[Uu][Tt][Ff]*8*) ;;
+    *) export LANG=\"${UTF8_LOCALE}\" LC_CTYPE=\"${UTF8_LOCALE}\" ;;
+esac
+export PATH=\"$BIN_DIR:\$PATH\"
+if [ -f \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.bash\" ]; then
+    . \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.bash\"
+fi"
+    upsert_block "$HOME/.bashrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$BASHRC_BLOCK"
+    ok "Configured ~/.zshenv, ~/.zshrc, and ~/.bashrc (Cyber-HUD PS1 + smart suggestions)"
 
     # Seed personal history model cleanly
     if command -v zsh >/dev/null 2>&1; then

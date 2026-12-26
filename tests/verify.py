@@ -215,7 +215,17 @@ def test_sandbox_install_and_pty() -> None:
             text=True,
         )
         assert "MATRIX // CONSTRUCT" in ANSI_RE.sub("", welcome_out)
-        print("  ✓ Sandbox install (idempotent), dotfile preservation, and CLI commands passed.")
+
+        # Verify Bash PS1 also gets Cyber-HUD PS1 (no default `~ $` or `localhost#`)
+        bash_ps1 = subprocess.check_output(
+            ["/bin/bash", "-i", "-c", 'printf "%s" "$PS1"'],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        assert "╰─" in bash_ps1 and "❯" in bash_ps1, f"Bash Cyber-HUD PS1 missing: {bash_ps1!r}"
+        print("  ✓ Sandbox install (idempotent), dotfile preservation, Bash PS1, and CLI commands passed.")
 
         # [3/3] Real PTY test with bare LANG + mock banner above prompt!
         print("[3/3] Testing real-PTY smart-suggest (UTF-8 backspace, zero banner climb, self-learning)...")
@@ -251,7 +261,7 @@ def test_sandbox_install_and_pty() -> None:
 
         raw_chunks: list[str] = []
 
-        def drain(dur: float) -> None:
+        def drain(dur: float, stop_on: str | None = None) -> None:
             end = time.perf_counter() + dur
             while time.perf_counter() < end:
                 if select.select([master], [], [], 0.03)[0]:
@@ -261,15 +271,25 @@ def test_sandbox_install_and_pty() -> None:
                             break
                         raw_chunks.append(chunk)
                         vt.feed(chunk)
+                        if stop_on and stop_on in "".join(raw_chunks):
+                            time.sleep(0.10)
+                            while select.select([master], [], [], 0.03)[0]:
+                                c2 = os.read(master, 16384).decode("utf-8", "replace")
+                                if not c2:
+                                    break
+                                raw_chunks.append(c2)
+                                vt.feed(c2)
+                            break
                     except OSError:
                         break
 
-        drain(1.4)
+        drain(4.0, stop_on="╰─")
         banner0 = [vt.line(r) for r in range(6)]
         prompt_row = vt.r
         rendered_prompt = vt.line(prompt_row)
-        assert "❯" in rendered_prompt and "localhost#" not in rendered_prompt, (
-            f"Expected packaged Cyber-HUD prompt with ❯, got: {rendered_prompt!r}"
+        rendered_top_prompt = vt.line(max(0, prompt_row - 1))
+        assert "╰─❯" in rendered_prompt and "╭─" in rendered_top_prompt and "localhost#" not in rendered_prompt, (
+            f"Expected packaged 2-line Cyber-HUD PS1, got: {rendered_top_prompt!r} / {rendered_prompt!r}"
         )
 
         # Type "bash", backspace 6x -> MUST erase cleanly (no stuck "ba"!)

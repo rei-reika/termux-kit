@@ -40,6 +40,7 @@ remove_block() {
 
 remove_block "$HOME/.zshrc"  "# >>> termux-kit >>>"        "# <<< termux-kit <<<"
 remove_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<"
+remove_block "$HOME/.bashrc" "# >>> termux-kit >>>"        "# <<< termux-kit <<<"
 
 rm -f "$HOME/.termux/motd.sh" "$HOME/.termux/welcome.py" "$HOME/.termux/.welcome_device_cache"
 rm -rf "$HOME/.zsh/plugins/zsh-smart-suggest" "$HOME/.zsh/plugins/termux-kit-prompt"

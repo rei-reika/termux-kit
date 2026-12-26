@@ -1,13 +1,14 @@
 # =============================================================================
-# termux-kit Cyber-HUD Zsh Prompt & Shell Polish
+# termux-kit Cyber-HUD PS1 Prompt for Zsh
 # =============================================================================
-# Auto-adapts to:
-#   - Termux vs PRoot-Distro / Linux (shows [debian], [ubuntu], etc. badge)
-#   - Saved termux-kit theme (cyber | matrix | aurora | ember | synth)
-#   - Live Git branch via built-in vcs_info (zero external dependencies)
-#   - Exit-code reactive prompt arrow (turns coral-red when last command fails)
+# Features:
+#   - Auto-detects Termux vs PRoot-Distro / Linux distro (debian, ubuntu, etc.)
+#   - Theme-synced LIVE with `termux-kit theme <name>` (no restart needed!)
+#   - Two styles via `termux-kit prompt <hud|compact>` (default: hud)
+#   - Built-in Git branch via vcs_info + exit-code reactive prompt arrow
+#   - UTF-8 / ASCII safe (never causes cursor-offset bugs)
 #
-# Set TERMUX_KIT_NO_PROMPT=1 before sourcing if you prefer your own prompt.
+# Opt-out: export TERMUX_KIT_NO_PROMPT=1 before sourcing.
 # =============================================================================
 
 # --- Standard Emacs Navigation Keys & Color Aliases ---
@@ -24,93 +25,99 @@ alias ll='ls -la --color=auto'
 alias la='ls -A --color=auto'
 alias grep='grep --color=auto'
 
-# Preserve Termux package-suggestion helper on unknown commands
 if [[ -x /data/data/com.termux/files/usr/libexec/termux/command-not-found ]]; then
     command_not_found_handler() {
         /data/data/com.termux/files/usr/libexec/termux/command-not-found "$1"
     }
 fi
 
-# --- Cyber-HUD Prompt ---
 if [[ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]]; then
     autoload -Uz add-zsh-hook vcs_info
     setopt PROMPT_SUBST
 
-    # Pick accent colors matching saved termux-kit theme
-    _tk_apply_prompt_theme() {
+    # Cache static environment label once (fast)
+    typeset -g _TK_ENV_LABEL="termux"
+    () {
+        if [[ "${PREFIX:-}" != *com.termux* ]]; then
+            if [[ -r /etc/os-release ]]; then
+                local _osline
+                while IFS= read -r _osline; do
+                    if [[ "$_osline" == ID=* ]]; then
+                        _TK_ENV_LABEL="${${_osline#ID=}//\"/}"
+                        break
+                    fi
+                done < /etc/os-release
+            else
+                _TK_ENV_LABEL="${HOST%%.*}"
+            fi
+        fi
+    }
+
+    typeset -g _TK_LAST_CONF_SIG=""
+
+    _tk_refresh_ps1() {
         local conf="$HOME/.termux/welcome.conf"
         [[ ! -r "$conf" ]] && conf="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.conf"
+
         local theme="cyber"
+        local style="hud"
         if [[ -r "$conf" ]]; then
             local line
             while IFS= read -r line; do
-                if [[ "$line" == theme=* ]]; then
-                    theme="${line#theme=}"
-                    break
-                fi
+                case "$line" in
+                    theme=*)  theme="${line#theme=}" ;;
+                    prompt=*) style="${line#prompt=}" ;;
+                esac
             done < "$conf"
         fi
 
-        local c_path c_git c_badge c_ok
+        local is_utf8="0"
+        [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" == *[Uu][Tt][Ff]*8* ]] && is_utf8="1"
+
+        local sig="${theme}|${style}|${is_utf8}"
+        [[ "$sig" == "$_TK_LAST_CONF_SIG" && -n "$PS1" ]] && return 0
+        _TK_LAST_CONF_SIG="$sig"
+
+        local c_frame c_env c_path c_git c_ok
         case "$theme" in
             matrix)
-                c_path="48"    # Bright emerald green
-                c_git="118"    # Neon lime
-                c_badge="36"   # Deep teal
-                c_ok="48"
+                c_frame="28";  c_env="118"; c_path="48";  c_git="85";  c_ok="48"
                 ;;
             aurora)
-                c_path="50"    # Mint cyan
-                c_git="212"    # Rose pink
-                c_badge="75"   # Sky blue
-                c_ok="50"
+                c_frame="38";  c_env="50";  c_path="75";  c_git="212"; c_ok="50"
                 ;;
             ember)
-                c_path="214"   # Solar orange
-                c_git="220"    # Gold
-                c_badge="203"  # Crimson
-                c_ok="214"
+                c_frame="166"; c_env="220"; c_path="214"; c_git="203"; c_ok="214"
                 ;;
             synth)
-                c_path="45"    # Electric blue
-                c_git="177"    # Neon purple
-                c_badge="209"  # Sunset coral
-                c_ok="177"
+                c_frame="99";  c_env="177"; c_path="45";  c_git="209"; c_ok="177"
                 ;;
             *)
-                c_path="51"    # Cyber cyan
-                c_git="177"    # Electric violet
-                c_badge="141"  # Soft purple
-                c_ok="51"
+                c_frame="61";  c_env="141"; c_path="51";  c_git="177"; c_ok="51"
                 ;;
         esac
 
-        # UTF-8 prompt arrow with safe ASCII fallback
-        local arrow="❯"
-        [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" != *[Uu][Tt][Ff]*8* ]] && arrow=">"
-
-        # Detect PRoot-Distro / Linux distro badge (omit on native Termux)
-        local badge=""
-        if [[ "${PREFIX:-}" != *com.termux* && -r /etc/os-release ]]; then
-            local distro_id=""
-            local osline
-            while IFS= read -r osline; do
-                if [[ "$osline" == ID=* ]]; then
-                    distro_id="${${osline#ID=}//\"/}"
-                    break
-                fi
-            done < /etc/os-release
-            [[ -n "$distro_id" ]] && badge="%F{${c_badge}}[${distro_id}]%f "
+        local tl bl sep arrow
+        if [[ "$is_utf8" == "1" ]]; then
+            tl="╭─"; bl="╰─"; sep="▸"; arrow="❯"
+        else
+            tl=",-"; bl="'-"; sep=">"; arrow=">"
         fi
 
         zstyle ':vcs_info:*' enable git
         zstyle ':vcs_info:git:*' formats " %F{${c_git}}(%b)%f"
         zstyle ':vcs_info:git:*' actionformats " %F{${c_git}}(%b|%a)%f"
 
-        PROMPT="${badge}%F{${c_path}}%~%f\${vcs_info_msg_0_} %(?.%F{${c_ok}}${arrow}%f.%F{203}${arrow}%f) "
+        if [[ "$style" == "compact" ]]; then
+            PS1="%F{${c_env}}[${_TK_ENV_LABEL}]%f %F{${c_path}}%~%f\${vcs_info_msg_0_} %(?.%F{${c_ok}}${arrow}%f.%F{203}${arrow}%f) "
+        else
+            PS1="%F{${c_frame}}${tl}%f %B%F{${c_env}}${_TK_ENV_LABEL}%f%b %F{${c_frame}}${sep}%f %B%F{${c_path}}%~%f%b\${vcs_info_msg_0_}"$'\n'"%F{${c_frame}}${bl}%f%(?.%B%F{${c_ok}}${arrow}%f%b.%B%F{203}${arrow}%f%b) "
+        fi
+        PROMPT="$PS1"
         RPROMPT=""
     }
 
     add-zsh-hook precmd vcs_info
-    _tk_apply_prompt_theme
+    add-zsh-hook precmd _tk_refresh_ps1
+    _tk_refresh_ps1
 fi

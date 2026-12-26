@@ -352,7 +352,13 @@ def load_saved_theme() -> str:
 
 def save_theme(name: str) -> None:
     CONF_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CONF_PATH.write_text(f"theme={name}\n", encoding="utf-8")
+    kept: list[str] = []
+    if CONF_PATH.exists():
+        for line in CONF_PATH.read_text(encoding="utf-8").splitlines():
+            if not line.strip().startswith("theme="):
+                kept.append(line)
+    kept.insert(0, f"theme={name}")
+    CONF_PATH.write_text("\n".join(kept) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------

@@ -43,11 +43,16 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
   - Inline gray **ghost-text** for the #1 highest-probability continuation + **Top 5 ranked dropdown** rendered natively inside Zsh `POSTDISPLAY` (never corrupts banners above the prompt).
   - Automatic UTF-8 locale guard (`~/.zshenv`) so PRoot-Distro / minimal Linux containers never suffer stuck prompt characters or `<e2><96><b8>` hex escapes.
 
-### 3. Theme-Synced Cyber-HUD Zsh Prompt (`cyber-prompt.zsh`)
-- Automatically replaces the bare default `%#` / `localhost#` prompt with a clean neon prompt (`~ (main) ❯` on Termux, `[debian] ~ (main) ❯` on PRoot-Distro / Linux).
-- **Theme-synced**: automatically adapts its accent palette to match your saved `termux-kit theme` (`cyber`, `matrix`, `aurora`, `ember`, `synth`).
-- **Git-aware & exit-code reactive**: displays active Git branch via built-in `vcs_info`, and flips `❯` to coral-red whenever the last command exits non-zero.
-- Opt-out anytime with `export TERMUX_KIT_NO_PROMPT=1` before the managed block in `~/.zshrc`.
+### 3. Theme-Synced Cyber-HUD `PS1` Prompt (Zsh + Bash)
+- Replaces the bare default `~ $` / `localhost#` prompt in **both Zsh and Bash** with a sleek Cyber-HUD `PS1`:
+  ```text
+  ╭─ termux ▸ ~/project (main)
+  ╰─❯ _
+  ```
+- **Auto-detects environment**: displays `termux` on Android Termux, or distro name (`debian`, `ubuntu`, `arch`, etc.) in PRoot-Distro / Linux.
+- **Theme-synced live**: automatically matches your saved `termux-kit theme` (`cyber`, `matrix`, `aurora`, `ember`, `synth`) without restarting your shell, and turns `❯` coral-red when the last command fails.
+- **Two styles**: switch anytime with `termux-kit prompt hud` (2-line HUD) or `termux-kit prompt compact` (1-line `[termux] ~ (main) ❯`).
+- Opt-out anytime with `export TERMUX_KIT_NO_PROMPT=1` before the managed block in `~/.zshrc` / `~/.bashrc`.
 
 ---
 
@@ -88,6 +93,7 @@ termux-kit welcome              # Replay the Cyber-HUD animation
 termux-kit welcome --fast       # Snappy 1.1s animation
 termux-kit welcome --static     # Instant static HUD
 termux-kit theme aurora         # Preview & save default theme (cyber|matrix|aurora|ember|synth|random)
+termux-kit prompt hud           # Switch PS1 style: hud (2-line) | compact (1-line)
 termux-kit stats                # Show your top 15 learned personal commands
 termux-kit sync                 # Re-sync personal model from .zsh_history & .bash_history
 termux-kit status               # Show environment, locale, theme, and learned count
