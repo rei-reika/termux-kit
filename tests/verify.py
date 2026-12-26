@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""
+Automated verification suite for termux-kit:
+  1) Welcome animation: single-width glyphs, zero-jitter alignment across widths & themes, uptime check.
+  2) Sandbox install.sh + uninstall.sh: dotfile preservation, idempotency, CLI status/welcome.
+  3) Real-PTY Zsh smart-suggest: bare-LANG UTF-8 handling, zero stuck chars on Backspace,
+     zero banner corruption on Down-arrow cycling, live frecency learning & typo filtering.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import importlib.util
+import os
+import pty
+import re
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\x1b[()][AB012]|\x1b[=>]")
+
+
+class VTGrid:
+    """Minimal VT100 grid tracker for verifying cursor position & banner integrity."""
+
+    def __init__(self, rows: int = 24, cols: int = 60) -> None:
+        self.rows, self.cols = rows, cols
+        self.grid = [[" "] * cols for _ in range(rows)]
+        self.r, self.c = 0, 0
+        self.buf = ""
+
+    def feed(self, text: str) -> None:
+        self.buf += text
+        i, s, n = 0, self.buf, len(self.buf)
+        while i < n:
+            ch = s[i]
+            if ch == "\x1b":
+                if i + 1 >= n:
+                    break
+                nxt = s[i + 1]
+                if nxt == "[":
+                    m = re.match(r"\x1b\[([0-9;?]*)([A-Za-z])", s[i:])
+                    if not m:
+                        break
+                    params, cmd = m.group(1), m.group(2)
+                    nums = (
+                        [int(x) if x.isdigit() else 0 for x in params.split(";")]
+                        if params and not params.startswith("?")
+                        else []
+                    )
+                    p1 = nums[0] if nums else 0
+                    if cmd == "A":
+                        self.r = max(0, self.r - (p1 or 1))
+                    elif cmd == "B":
+                        self.r = min(self.rows - 1, self.r + (p1 or 1))
+                    elif cmd == "C":
+                        self.c = min(self.cols - 1, self.c + (p1 or 1))
+                    elif cmd == "D":
+                        self.c = max(0, self.c - (p1 or 1))
+                    elif cmd in ("H", "f"):
+                        r = (nums[0] if len(nums) >= 1 and nums[0] else 1) - 1
+                        c = (nums[1] if len(nums) >= 2 and nums[1] else 1) - 1
+                        self.r = max(0, min(self.rows - 1, r))
+                        self.c = max(0, min(self.cols - 1, c))
+                    elif cmd == "J":
+                        if p1 == 0:
+                            for col in range(self.c, self.cols):
+                                self.grid[self.r][col] = " "
+                            for row in range(self.r + 1, self.rows):
+                                self.grid[row] = [" "] * self.cols
+                        elif p1 == 2:
+                            self.grid = [[" "] * self.cols for _ in range(self.rows)]
+                    elif cmd == "K":
+                        if p1 == 0:
+                            for col in range(self.c, self.cols):
+                                self.grid[self.r][col] = " "
+                        elif p1 == 2:
+                            self.grid[self.r] = [" "] * self.cols
+                    i += m.end()
+                    continue
+                elif nxt == "]":
+                    end = s.find("\x07", i + 2)
+                    if end == -1:
+                        break
+                    i = end + 1
+                    continue
+                else:
+                    i += 2
+                    continue
+            elif ch == "\r":
+                self.c = 0
+            elif ch == "\n":
+                if self.r + 1 < self.rows:
+                    self.r += 1
+                else:
+                    self.grid.pop(0)
+                    self.grid.append([" "] * self.cols)
+            elif ch == "\x08":
+                self.c = max(0, self.c - 1)
+            elif ord(ch) >= 32:
+                if self.c < self.cols:
+                    self.grid[self.r][self.c] = ch
+                    self.c += 1
+            i += 1
+        self.buf = s[i:]
+
+    def line(self, r: int) -> str:
+        return "".join(self.grid[r]).rstrip()
+
+
+def test_welcome_engine() -> None:
+    print("[1/3] Testing Cyber-HUD welcome engine...")
+    spec = importlib.util.spec_from_file_location("welcome", ROOT / "src/welcome/welcome.py")
+    assert spec and spec.loader
+    w = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(w)
+
+    # Strictly single-width glyphs across logos and matrix rain
+    for name, chars in [
+        ("GLITCH", w.GLITCH_GLYPHS),
+        ("WIDE", "".join(w.LOGO_WIDE)),
+        ("COMPACT", "".join(w.LOGO_COMPACT)),
+        ("MINI", "".join(w.LOGO_MINI)),
+    ]:
+        bad = [c for c in chars if unicodedata.east_asian_width(c) in ("W", "F")]
+        assert not bad, f"Double-width characters found in {name}: {bad}"
+
+    tel = w.collect_telemetry()
+    assert tel["uptime"] != "--", f"Uptime fallback failed: {tel['uptime']!r}"
+
+    rng_cells = [[0.5] * 60 for _ in range(8)]
+    rain = [(1.0, 1.0)] * 60
+    for theme_name, theme in w.THEMES.items():
+        for cols in (72, 44, 32):
+            for p in (0.0, 0.15, 0.40, 0.70, 0.90, 1.0):
+                frame = w.render_frame(p, cols, theme, tel, rng_cells, rain, is_final=(p == 1.0))
+                lines = [ANSI_RE.sub("", l) for l in frame.splitlines() if ANSI_RE.sub("", l).strip()]
+                interior = lines[1:-1]
+                widths = {len(l.lstrip()) for l in interior}
+                assert len(widths) == 1, f"Misaligned box ({theme_name}, cols={cols}, p={p}): {widths}"
+                assert max(len(l) for l in lines) <= cols, f"Overflow ({theme_name}, cols={cols}, p={p})"
+    print("  ✓ All 5 themes × 3 responsive tiers × 6 animation phases passed with zero jitter.")
+
+
+def test_sandbox_install_and_pty() -> None:
+    print("[2/3] Testing isolated sandbox install.sh + CLI + uninstall.sh...")
+    zsh_bin = shutil.which("zsh")
+    assert zsh_bin, "zsh is required to run PTY tests"
+
+    with tempfile.TemporaryDirectory(prefix="termux-kit-test-") as tmp:
+        fake_home = Path(tmp)
+        # Seed pre-existing user dotfile & history to verify preservation + history sync
+        (fake_home / ".zshrc").write_text("# user-custom-line\nexport MY_CUSTOM_VAR=42\n", encoding="utf-8")
+        (fake_home / ".bash_history").write_text(
+            "\n".join(
+                [
+                    "git status",
+                    "git status",
+                    "git status",
+                    "git commit -m 'init'",
+                    "git commit -m 'fix'",
+                    "bash deploy.sh",
+                    "bash deploy.sh",
+                    "pd login debian",
+                    "pd login debian",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        # Bare-locale env (simulating minimal PRoot container!)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LANG", "LC_", "PREFIX"))}
+        env["HOME"] = str(fake_home)
+        env["ZDOTDIR"] = str(fake_home)
+        env["XDG_DATA_HOME"] = str(fake_home / ".local/share")
+        env["XDG_CONFIG_HOME"] = str(fake_home / ".config")
+        env["TERMUX_KIT_USER_BIN"] = "1"
+        env["TERMUX_KIT_OFFLINE"] = "1"
+        env["PATH"] = f"{fake_home / '.local/bin'}:{env.get('PATH', '/usr/bin:/bin')}"
+
+        # Install twice to prove idempotency
+        for run_i in (1, 2):
+            subprocess.run(
+                ["sh", str(ROOT / "install.sh"), "--yes", "--no-chsh", "--theme", "matrix"],
+                env=env,
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+
+        zshrc_txt = (fake_home / ".zshrc").read_text(encoding="utf-8")
+        assert "export MY_CUSTOM_VAR=42" in zshrc_txt, "User .zshrc content was clobbered!"
+        assert zshrc_txt.count("# >>> termux-kit >>>") == 1, "Managed block duplicated on re-install!"
+        assert (fake_home / ".zshenv").exists(), ".zshenv UTF-8 guard was not created!"
+
+        # Check unified CLI status & static welcome
+        status_out = subprocess.check_output(
+            [str(fake_home / ".local/bin/termux-kit"), "status"], env=env, text=True
+        )
+        assert "matrix" in status_out, f"Theme not reflected in status: {status_out}"
+        welcome_out = subprocess.check_output(
+            [str(fake_home / ".local/bin/termux-kit"), "welcome", "--static", "--no-clear", "--width", "72"],
+            env=env,
+            text=True,
+        )
+        assert "MATRIX // CONSTRUCT" in ANSI_RE.sub("", welcome_out)
+        print("  ✓ Sandbox install (idempotent), dotfile preservation, and CLI commands passed.")
+
+        # [3/3] Real PTY test with bare LANG + mock banner above prompt!
+        print("[3/3] Testing real-PTY smart-suggest (UTF-8 backspace, zero banner climb, self-learning)...")
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 60, 0, 0))
+
+        def preexec() -> None:
+            os.setsid()
+            fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+        pty_env = env.copy()
+        pty_env["TERM"] = "xterm-256color"
+        pty_env["SHELL"] = zsh_bin
+        # Add clean prompt with 3-byte UTF-8 symbol `❯` to strictly test the 2-char stuck bug!
+        with open(fake_home / ".zshrc", "a", encoding="utf-8") as f:
+            f.write("\nPROMPT='%F{51}~%f ❯ '\n")
+
+        vt = VTGrid(24, 60)
+        banner_cmd = (
+            'printf "\\033[2J\\033[H"; '
+            'for i in 1 2 3 4 5 6; do echo "BANNER_ROW_$i ================"; done; '
+            f"exec {zsh_bin} -i"
+        )
+        proc = subprocess.Popen(
+            ["/bin/sh", "-c", banner_cmd],
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            env=pty_env,
+            cwd=str(fake_home),
+            close_fds=True,
+            preexec_fn=preexec,
+        )
+        os.close(slave)
+
+        raw_chunks: list[str] = []
+
+        def drain(dur: float) -> None:
+            end = time.perf_counter() + dur
+            while time.perf_counter() < end:
+                if select.select([master], [], [], 0.03)[0]:
+                    try:
+                        chunk = os.read(master, 16384).decode("utf-8", "replace")
+                        if not chunk:
+                            break
+                        raw_chunks.append(chunk)
+                        vt.feed(chunk)
+                    except OSError:
+                        break
+
+        drain(1.4)
+        banner0 = [vt.line(r) for r in range(6)]
+        prompt_row = vt.r
+
+        # Type "bash", backspace 6x -> MUST erase cleanly (no stuck "ba"!)
+        os.write(master, b"bash")
+        drain(0.25)
+        os.write(master, b"\x7f" * 6)
+        drain(0.25)
+        assert "ba" not in vt.line(prompt_row), f"Stuck characters after backspace: {vt.line(prompt_row)!r}"
+
+        # Type "git " -> expect "git status" ranked #1, Down arrow x6 -> zero banner climb!
+        os.write(master, b"git ")
+        drain(0.25)
+        os.write(master, b"\x1b[B" * 6)
+        drain(0.30)
+        assert [vt.line(r) for r in range(6)] == banner0, "Banner was corrupted/overwritten!"
+        assert vt.r == prompt_row, f"Prompt row drifted: {prompt_row} -> {vt.r}"
+
+        # Self-learning check: valid cmd learned, typo ignored
+        os.write(master, b"\x15echo learned_ok_777\r")
+        drain(0.35)
+        os.write(master, b"typo_invalid_cmd_999\r")
+        drain(0.35)
+        os.write(master, b"exit\r")
+        drain(0.2)
+        os.close(master)
+        proc.terminate()
+        try:
+            proc.wait(timeout=1)
+        except Exception:
+            proc.kill()
+
+        all_raw = "".join(raw_chunks)
+        assert "<e2>" not in all_raw and "<c3>" not in all_raw, "Raw UTF-8 hex escapes appeared!"
+        db_txt = (fake_home / ".local/share/zsh-smart/freq.tsv").read_text(encoding="utf-8")
+        assert "echo learned_ok_777" in db_txt, "Valid command was not learned!"
+        assert "typo_invalid_cmd_999" not in db_txt, "Failed typo command polluted DB!"
+        print("  ✓ Real-PTY UTF-8 backspace, zero banner climb, zero hex escapes, and self-learning passed.")
+
+        # Uninstall cleanly & verify user's original .zshrc lines remain intact
+        subprocess.run(
+            ["sh", str(ROOT / "uninstall.sh"), "--purge"],
+            env=env,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        post_zshrc = (fake_home / ".zshrc").read_text(encoding="utf-8")
+        assert "export MY_CUSTOM_VAR=42" in post_zshrc, "Uninstall broke user's original .zshrc!"
+        assert "# >>> termux-kit >>>" not in post_zshrc, "Uninstall left managed block behind!"
+        assert not (fake_home / ".local/share/zsh-smart").exists(), "--purge did not remove DB!"
+        print("  ✓ Clean uninstall (--purge) preserved user dotfiles and removed all hooks.")
+
+
+if __name__ == "__main__":
+    test_welcome_engine()
+    test_sandbox_install_and_pty()
+    print("\nALL TERMUX-KIT VERIFICATION TESTS PASSED!")

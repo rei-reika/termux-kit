@@ -1,0 +1,163 @@
+#!/usr/bin/env sh
+# termux-kit — Unified CLI manager for Epic Cyber-HUD Welcome & Personalized Zsh Suggestions
+
+set -eu
+
+VERSION="1.0.0"
+REPO_URL="https://github.com/rei-reika/termux-kit"
+KIT_DIR="${TERMUX_KIT_HOME:-$HOME/.local/share/termux-kit}"
+
+is_termux() {
+    [ -n "${PREFIX:-}" ] && case "$PREFIX" in *com.termux*) return 0 ;; esac
+    [ -d "/data/data/com.termux/files/usr" ] && [ "$HOME" = "/data/data/com.termux/files/home" ]
+}
+
+find_python() {
+    if is_termux && [ -x "${PREFIX:-/data/data/com.termux/files/usr}/bin/python3" ]; then
+        printf '%s' "${PREFIX:-/data/data/com.termux/files/usr}/bin/python3"
+    elif command -v python3 >/dev/null 2>&1; then
+        command -v python3
+    else
+        printf ''
+    fi
+}
+
+find_welcome_script() {
+    if [ -f "$HOME/.termux/welcome.py" ]; then
+        printf '%s' "$HOME/.termux/welcome.py"
+    elif [ -f "$KIT_DIR/src/welcome/welcome.py" ]; then
+        printf '%s' "$KIT_DIR/src/welcome/welcome.py"
+    else
+        printf ''
+    fi
+}
+
+usage() {
+    cat <<EOF
+termux-kit v${VERSION} — Cyber-HUD Welcome & Personalized Zsh Suggestions
+
+Usage:
+  termux-kit [command] [options]
+
+Commands:
+  welcome [opts]       Replay the Cyber-HUD welcome animation (--fast, --static, --theme <name>)
+  theme <name>         Preview and save default theme (cyber | matrix | aurora | ember | synth | random)
+  stats                Show your top 15 personalized learned commands
+  sync                 Re-sync personal suggestions from .zsh_history & .bash_history
+  status               Show installation health, locale, theme, and learned count
+  update               Update termux-kit to the latest version from GitHub
+  uninstall [--purge]  Remove termux-kit hooks and files cleanly
+  version              Print version
+  help                 Show this help
+EOF
+}
+
+cmd_welcome() {
+    PY="$(find_python)"
+    SCRIPT="$(find_welcome_script)"
+    if [ -z "$PY" ] || [ -z "$SCRIPT" ]; then
+        printf 'termux-kit: python3 or welcome.py not found.\n' >&2
+        exit 1
+    fi
+    exec "$PY" "$SCRIPT" "$@"
+}
+
+cmd_theme() {
+    if [ $# -lt 1 ]; then
+        printf 'Usage: termux-kit theme <cyber|matrix|aurora|ember|synth|random>\n' >&2
+        exit 1
+    fi
+    cmd_welcome --set-theme "$1"
+}
+
+cmd_status() {
+    env_name="Linux / PRoot"
+    is_termux && env_name="Android Termux"
+
+    conf_file="$HOME/.termux/welcome.conf"
+    [ ! -f "$conf_file" ] && conf_file="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.conf"
+    theme="cyber (default)"
+    if [ -f "$conf_file" ]; then
+        t="$(grep '^theme=' "$conf_file" 2>/dev/null | head -n 1 | cut -d= -f2)"
+        [ -n "$t" ] && theme="$t"
+    fi
+
+    db_file="${XDG_DATA_HOME:-$HOME/.local/share}/zsh-smart/freq.tsv"
+    learned=0
+    if [ -f "$db_file" ]; then
+        learned="$(wc -l < "$db_file" | tr -d ' ')"
+    fi
+
+    motd_status="not installed"
+    [ -x "$HOME/.termux/motd.sh" ] && motd_status="active ($HOME/.termux/motd.sh)"
+
+    plugin_status="not installed"
+    [ -f "$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh" ] && plugin_status="installed"
+
+    printf 'termux-kit v%s\n' "$VERSION"
+    printf '  Environment : %s\n' "$env_name"
+    printf '  Shell       : %s\n' "${SHELL:-unknown}"
+    printf '  Locale      : LANG=%s LC_CTYPE=%s\n' "${LANG:-unset}" "${LC_CTYPE:-unset}"
+    printf '  Theme       : %s\n' "$theme"
+    printf '  MOTD hook   : %s\n' "$motd_status"
+    printf '  Smart-Suggest: %s (%s learned commands)\n' "$plugin_status" "$learned"
+    printf '  Repo        : %s\n' "$REPO_URL"
+}
+
+cmd_stats() {
+    if command -v zsh >/dev/null 2>&1; then
+        exec zsh -i -c 'smart-stats' </dev/null
+    else
+        printf 'termux-kit: zsh not found.\n' >&2
+        exit 1
+    fi
+}
+
+cmd_sync() {
+    if command -v zsh >/dev/null 2>&1; then
+        exec zsh -i -c 'smart-sync' </dev/null
+    else
+        printf 'termux-kit: zsh not found.\n' >&2
+        exit 1
+    fi
+}
+
+cmd_update() {
+    if [ -d "$KIT_DIR/.git" ]; then
+        printf 'Updating termux-kit in %s...\n' "$KIT_DIR"
+        git -C "$KIT_DIR" pull --ff-only
+        exec sh "$KIT_DIR/install.sh" --yes --no-chsh
+    else
+        printf 'Re-fetching installer from %s...\n' "$REPO_URL"
+        exec sh -c "curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh -s -- --yes --no-chsh"
+    fi
+}
+
+cmd_uninstall() {
+    if [ -f "$KIT_DIR/uninstall.sh" ]; then
+        exec sh "$KIT_DIR/uninstall.sh" "$@"
+    else
+        printf 'termux-kit: uninstall.sh not found in %s\n' "$KIT_DIR" >&2
+        exit 1
+    fi
+}
+
+SUBCMD="${1:-welcome}"
+[ $# -gt 0 ] && shift || true
+
+case "$SUBCMD" in
+    welcome)       cmd_welcome "$@" ;;
+    theme)         cmd_theme "$@" ;;
+    stats)         cmd_stats "$@" ;;
+    sync)          cmd_sync "$@" ;;
+    status)        cmd_status "$@" ;;
+    update)        cmd_update "$@" ;;
+    uninstall)     cmd_uninstall "$@" ;;
+    -v|--version|version) printf 'termux-kit %s\n' "$VERSION" ;;
+    -h|--help|help) usage ;;
+    *)
+        printf 'Unknown command: %s\n\n' "$SUBCMD" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

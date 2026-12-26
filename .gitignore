@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.zwc
+*.bak.*
+.DS_Store
+.welcome_device_cache

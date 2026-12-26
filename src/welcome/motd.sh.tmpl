@@ -1,0 +1,13 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# termux-kit dynamic MOTD hook — runs automatically when opening a Termux session.
+# Note: Executed by Termux login BEFORE termux-exec LD_PRELOAD, so resolve paths safely.
+
+PREFIX_DIR="${PREFIX:-/data/data/com.termux/files/usr}"
+PY="$PREFIX_DIR/bin/python3"
+SCRIPT="$HOME/.termux/welcome.py"
+
+if [ -x "$PY" ] && [ -f "$SCRIPT" ]; then
+    exec "$PY" "$SCRIPT"
+elif command -v python3 >/dev/null 2>&1 && [ -f "$SCRIPT" ]; then
+    exec python3 "$SCRIPT"
+fi
