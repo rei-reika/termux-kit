@@ -43,6 +43,12 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
   - Inline gray **ghost-text** for the #1 highest-probability continuation + **Top 5 ranked dropdown** rendered natively inside Zsh `POSTDISPLAY` (never corrupts banners above the prompt).
   - Automatic UTF-8 locale guard (`~/.zshenv`) so PRoot-Distro / minimal Linux containers never suffer stuck prompt characters or `<e2><96><b8>` hex escapes.
 
+### 3. Theme-Synced Cyber-HUD Zsh Prompt (`cyber-prompt.zsh`)
+- Automatically replaces the bare default `%#` / `localhost#` prompt with a clean neon prompt (`~ (main) ❯` on Termux, `[debian] ~ (main) ❯` on PRoot-Distro / Linux).
+- **Theme-synced**: automatically adapts its accent palette to match your saved `termux-kit theme` (`cyber`, `matrix`, `aurora`, `ember`, `synth`).
+- **Git-aware & exit-code reactive**: displays active Git branch via built-in `vcs_info`, and flips `❯` to coral-red whenever the last command exits non-zero.
+- Opt-out anytime with `export TERMUX_KIT_NO_PROMPT=1` before the managed block in `~/.zshrc`.
+
 ---
 
 ## Quick Install

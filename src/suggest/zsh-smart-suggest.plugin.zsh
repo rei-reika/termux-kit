@@ -530,6 +530,12 @@ _sm_tab() {
     fi
     POSTDISPLAY=""
     region_highlight=( "${(@)region_highlight:#*memo=smart-ghost*}" )
+    # Lazy-init compinit on first fallback Tab if not yet loaded (keeps shell startup instant!)
+    if (( ! $+functions[compdef] )); then
+        mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh" 2>/dev/null
+        autoload -Uz compinit
+        compinit -u -C -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/compdump"
+    fi
     zle expand-or-complete
 }
 

@@ -3,7 +3,7 @@
 
 set -eu
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 REPO_URL="https://github.com/rei-reika/termux-kit"
 KIT_DIR="${TERMUX_KIT_HOME:-$HOME/.local/share/termux-kit}"
 
@@ -94,14 +94,18 @@ cmd_status() {
     plugin_status="not installed"
     [ -f "$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh" ] && plugin_status="installed"
 
+    prompt_status="not installed"
+    [ -f "$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh" ] && prompt_status="Cyber-HUD (theme-synced)"
+
     printf 'termux-kit v%s\n' "$VERSION"
-    printf '  Environment : %s\n' "$env_name"
-    printf '  Shell       : %s\n' "${SHELL:-unknown}"
-    printf '  Locale      : LANG=%s LC_CTYPE=%s\n' "${LANG:-unset}" "${LC_CTYPE:-unset}"
-    printf '  Theme       : %s\n' "$theme"
-    printf '  MOTD hook   : %s\n' "$motd_status"
+    printf '  Environment  : %s\n' "$env_name"
+    printf '  Shell        : %s\n' "${SHELL:-unknown}"
+    printf '  Locale       : LANG=%s LC_CTYPE=%s\n' "${LANG:-unset}" "${LC_CTYPE:-unset}"
+    printf '  Theme        : %s\n' "$theme"
+    printf '  MOTD hook    : %s\n' "$motd_status"
+    printf '  Zsh Prompt   : %s\n' "$prompt_status"
     printf '  Smart-Suggest: %s (%s learned commands)\n' "$plugin_status" "$learned"
-    printf '  Repo        : %s\n' "$REPO_URL"
+    printf '  Repo         : %s\n' "$REPO_URL"
 }
 
 cmd_stats() {

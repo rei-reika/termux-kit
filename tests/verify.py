@@ -229,9 +229,7 @@ def test_sandbox_install_and_pty() -> None:
         pty_env = env.copy()
         pty_env["TERM"] = "xterm-256color"
         pty_env["SHELL"] = zsh_bin
-        # Add clean prompt with 3-byte UTF-8 symbol `❯` to strictly test the 2-char stuck bug!
-        with open(fake_home / ".zshrc", "a", encoding="utf-8") as f:
-            f.write("\nPROMPT='%F{51}~%f ❯ '\n")
+        # Do NOT override PROMPT — verify install.sh itself installs the Cyber-HUD `❯` prompt!
 
         vt = VTGrid(24, 60)
         banner_cmd = (
@@ -269,6 +267,10 @@ def test_sandbox_install_and_pty() -> None:
         drain(1.4)
         banner0 = [vt.line(r) for r in range(6)]
         prompt_row = vt.r
+        rendered_prompt = vt.line(prompt_row)
+        assert "❯" in rendered_prompt and "localhost#" not in rendered_prompt, (
+            f"Expected packaged Cyber-HUD prompt with ❯, got: {rendered_prompt!r}"
+        )
 
         # Type "bash", backspace 6x -> MUST erase cleanly (no stuck "ba"!)
         os.write(master, b"bash")

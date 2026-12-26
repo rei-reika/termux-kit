@@ -42,7 +42,7 @@ remove_block "$HOME/.zshrc"  "# >>> termux-kit >>>"        "# <<< termux-kit <<<
 remove_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<"
 
 rm -f "$HOME/.termux/motd.sh" "$HOME/.termux/welcome.py" "$HOME/.termux/.welcome_device_cache"
-rm -rf "$HOME/.zsh/plugins/zsh-smart-suggest"
+rm -rf "$HOME/.zsh/plugins/zsh-smart-suggest" "$HOME/.zsh/plugins/termux-kit-prompt"
 
 for d in "${PREFIX:-/data/data/com.termux/files/usr}/bin" "/usr/local/bin" "$HOME/.local/bin"; do
     rm -f "$d/welcome" "$d/termux-kit" 2>/dev/null || true

@@ -207,11 +207,13 @@ ok "Installed CLI manager ($BIN_DIR/termux-kit)"
 
 # --- 5. Install Personalized Zsh Smart Suggestions ---
 if [ "$INSTALL_SUGGEST" -eq 1 ]; then
-    info "Installing personalized Zsh smart-suggest engine..."
+    info "Installing personalized Zsh smart-suggest engine & Cyber-HUD prompt..."
     PLUG_DIR="$HOME/.zsh/plugins"
-    mkdir -p "$PLUG_DIR/zsh-smart-suggest"
+    mkdir -p "$PLUG_DIR/zsh-smart-suggest" "$PLUG_DIR/termux-kit-prompt"
     cp "$SRC_DIR/src/suggest/zsh-smart-suggest.plugin.zsh" \
        "$PLUG_DIR/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh"
+    cp "$SRC_DIR/src/prompt/cyber-prompt.zsh" \
+       "$PLUG_DIR/termux-kit-prompt/cyber-prompt.zsh"
 
     # Optional: install zsh-syntax-highlighting if git is available and plugin not yet present
     if [ ! -d "$PLUG_DIR/zsh-syntax-highlighting" ] && command -v git >/dev/null 2>&1; then
@@ -235,13 +237,25 @@ if [ "$INSTALL_SUGGEST" -eq 1 ]; then
 fi"
     upsert_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<" "$ZSHENV_BLOCK"
 
-    # Upsert smart-suggest + clean defaults into ~/.zshrc
+    # Upsert Cyber-HUD prompt + smart-suggest + clean defaults into ~/.zshrc
     ZSHRC_BLOCK="setopt MULTIBYTE COMBINING_CHARS APPEND_HISTORY SHARE_HISTORY EXTENDED_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS AUTO_CD INTERACTIVE_COMMENTS
 HISTFILE=\"\$HOME/.zsh_history\"
 HISTSIZE=10000
 SAVEHIST=10000
 export PATH=\"$BIN_DIR:\$PATH\"
 
+# Fast completion styling (compinit loads immediately if cached, or lazily on first fallback Tab)
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*'
+zstyle ':completion:*' list-colors \"\${(s.:.)LS_COLORS}\" 'ma=1;38;2;0;245;255;48;2;36;28;68'
+if [[ -r \"\${XDG_CACHE_HOME:-\$HOME/.cache}/zsh/compdump\" ]]; then
+    autoload -Uz compinit
+    compinit -u -C -d \"\${XDG_CACHE_HOME:-\$HOME/.cache}/zsh/compdump\"
+fi
+
+if [[ -f \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh\" ]]; then
+    source \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh\"
+fi
 if [[ -f \"\$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh\" ]]; then
     source \"\$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh\"
 fi
