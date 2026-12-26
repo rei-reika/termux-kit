@@ -56,33 +56,116 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
 
 ---
 
-## Quick Install
+## Installation Guide
 
-### One-line install (Termux or PRoot-Distro / Linux)
-```sh
-curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh
-```
+### Requirements
+- **Android Termux** (recommended: F-Droid / GitHub release) or **PRoot-Distro / Linux** (Debian, Ubuntu, Arch, etc.)
+- `curl` and `git` (for downloading)
+- `python3` (for the Cyber-HUD welcome animation)
+- `zsh` (for personalized smart suggestions; `install.sh` can also install it automatically via `pkg` / `apt-get`)
+- `fzf` *(optional)* — enables `Ctrl+R` fuzzy frecency history search
 
-### Custom install options
+---
+
+### Option 1: Fresh Install on Android Termux (Recommended)
+
+1. **Update packages and install prerequisites:**
+   ```sh
+   pkg update -y && pkg install -y curl git python zsh fzf
+   ```
+2. **Run the one-line installer:**
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh
+   ```
+3. **Activate immediately** (or close and reopen the Termux app to see the Cyber-HUD welcome animation):
+   ```sh
+   exec zsh
+   ```
+4. **Verify installation:**
+   ```sh
+   termux-kit status
+   ```
+
+---
+
+### Option 2: Install Inside PRoot-Distro / Linux (Debian, Ubuntu, etc.)
+
+1. **Enter your distro** (example: Debian):
+   ```sh
+   proot-distro login debian
+   ```
+2. **Install prerequisites:**
+   ```sh
+   apt update && apt install -y curl git python3 zsh fzf
+   ```
+3. **Run the installer:**
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh
+   ```
+4. **Start Zsh & verify:**
+   ```sh
+   exec zsh
+   termux-kit status
+   ```
+   > **Note:** On minimal Linux/PRoot containers where `LANG` is unset (`POSIX`), `termux-kit` automatically adds a UTF-8 locale guard (`C.UTF-8`) to `~/.zshenv` and `~/.bashrc` so prompt symbols (`╭─`, `╰─❯`, `▸`) render cleanly without cursor-offset or backspace glitches.
+
+---
+
+### Option 3: Custom Install Flags
+
+Pass flags after `sh -s --`:
+
 ```sh
 # Install with a specific initial theme
 curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh -s -- --theme matrix
 
-# Install only the welcome animation
+# Install only the Cyber-HUD welcome animation
 curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh -s -- --welcome-only
 
-# Install only personalized Zsh suggestions (without changing default shell)
+# Install only personalized Zsh suggestions + PS1 (keep current default shell)
 curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh -s -- --suggest-only --no-chsh
 ```
 
-### Local install from clone
+| Flag | Description |
+| :--- | :--- |
+| `--theme <name>` | Set initial theme (`cyber`, `matrix`, `aurora`, `ember`, `synth`, `random`) |
+| `--welcome-only` | Install only the welcome animation (`welcome` + Termux MOTD hook) |
+| `--suggest-only` | Install only `zsh-smart-suggest` + Cyber-HUD `PS1` (skip welcome animation) |
+| `--no-chsh` | Do not change the default login shell to Zsh |
+| `-y`, `--yes` | Run non-interactively |
+
+---
+
+### Option 4: Manual Install via Git Clone
+
 ```sh
 git clone https://github.com/rei-reika/termux-kit.git
 cd termux-kit
 ./install.sh
 ```
 
-After installing, open a new Termux session or run `exec zsh`.
+---
+
+### What the Installer Modifies
+`install.sh` is **idempotent** and backs up existing dotfiles (`*.bak.termux-kit`) before its first edit:
+- `~/.termux/welcome.py` & `~/.termux/motd.sh` — Cyber-HUD welcome animation & Termux startup hook
+- `~/.zsh/plugins/zsh-smart-suggest/` — personalized frecency suggestion engine
+- `~/.zsh/plugins/termux-kit-prompt/` — theme-synced Cyber-HUD `PS1` for Zsh & Bash
+- `~/.zshenv`, `~/.zshrc`, `~/.bashrc` — appends a single managed `# >>> termux-kit >>>` block (never overwrites your own config)
+- `$PREFIX/bin/{termux-kit,welcome}` (Termux) or `/usr/local/bin/{termux-kit,welcome}` (Linux) — CLI launchers
+
+---
+
+### Updating
+```sh
+termux-kit update
+```
+
+### Troubleshooting
+- **Still seeing default `~ $` or `localhost#` prompt?** Run `exec zsh` (or `exec bash`) to reload the shell, or check `termux-kit status`.
+- **Want to keep your own prompt (e.g. Powerlevel10k / Starship)?** Add `export TERMUX_KIT_NO_PROMPT=1` above the `# >>> termux-kit >>>` block in `~/.zshrc` or `~/.bashrc`.
+- **Want to switch back to Bash on Termux?** Run `rm -f ~/.termux/shell` and reopen Termux (the Cyber-HUD Bash `PS1` and welcome animation still work).
+- **Suggestions feel empty on a brand-new device?** Run a few commands — `zsh-smart-suggest` learns every successful command (`exit 0`) live, or run `termux-kit sync` after importing history.
 
 ---
 
