@@ -158,7 +158,16 @@ def test_sandbox_install_and_pty() -> None:
 
     with tempfile.TemporaryDirectory(prefix="termux-kit-test-") as tmp:
         fake_home = Path(tmp)
-        # Seed pre-existing user dotfile & history to verify preservation + history sync
+        # Seed pre-existing user dotfile, ~/.local/bin/agy, custom Bash PATH tool, & history
+        (fake_home / ".local/bin").mkdir(parents=True, exist_ok=True)
+        fake_agy = fake_home / ".local/bin/agy"
+        fake_agy.write_text("#!/bin/sh\necho agy-ok\n", encoding="utf-8")
+        fake_agy.chmod(0o755)
+        (fake_home / "custom-tools/bin").mkdir(parents=True, exist_ok=True)
+        fake_mycli = fake_home / "custom-tools/bin/mycli"
+        fake_mycli.write_text("#!/bin/sh\necho mycli-ok\n", encoding="utf-8")
+        fake_mycli.chmod(0o755)
+        (fake_home / ".bashrc").write_text('export PATH="$HOME/custom-tools/bin:$PATH"\n', encoding="utf-8")
         (fake_home / ".zshrc").write_text("# user-custom-line\nexport MY_CUSTOM_VAR=42\n", encoding="utf-8")
         (fake_home / ".bash_history").write_text(
             "\n".join(
@@ -225,7 +234,17 @@ def test_sandbox_install_and_pty() -> None:
             text=True,
         )
         assert "╰─" in bash_ps1 and "❯" in bash_ps1, f"Bash Cyber-HUD PS1 missing: {bash_ps1!r}"
-        print("  ✓ Sandbox install (idempotent), dotfile preservation, Bash PS1, and CLI commands passed.")
+
+        # Verify Linux user tools (~/.local/bin/agy and custom ~/.bashrc PATH tools) are found in Zsh!
+        bare_path_env = env.copy()
+        bare_path_env["PATH"] = "/usr/bin:/bin"
+        path_check = subprocess.check_output(
+            [zsh_bin, "-c", "command -v agy && command -v mycli"],
+            env=bare_path_env,
+            text=True,
+        )
+        assert "agy" in path_check and "mycli" in path_check, f"Linux PATH migration failed: {path_check!r}"
+        print("  ✓ Sandbox install (idempotent), dotfile preservation, Linux PATH migration, Bash PS1, and CLI passed.")
 
         # [3/3] Real PTY test with bare LANG + mock banner above prompt!
         print("[3/3] Testing real-PTY smart-suggest (UTF-8 backspace, zero banner climb, self-learning)...")

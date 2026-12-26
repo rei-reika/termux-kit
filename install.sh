@@ -234,11 +234,51 @@ if [ "$INSTALL_SUGGEST" -eq 1 ]; then
         UTF8_LOCALE="en_US.UTF-8"
     fi
 
-    # Upsert UTF-8 locale guard in ~/.zshenv (runs BEFORE ZLE initializes!)
+    # Extract any custom `export PATH=...` lines from ~/.bashrc and ~/.profile so tools
+    # previously installed under Bash (e.g. ~/.local/bin/agy, nvm, conda, custom dirs) keep working in Zsh.
+    MIGRATED_PATHS="$PLUG_DIR/termux-kit-prompt/migrated-paths.zsh"
+    : > "$MIGRATED_PATHS"
+    for src_rc in "$HOME/.profile" "$HOME/.bashrc"; do
+        if [ -r "$src_rc" ]; then
+            awk '
+                /^[[:space:]]*#/ { next }
+                /^[[:space:]]*(export[[:space:]]+)?PATH=/ { print }
+            ' "$src_rc" >> "$MIGRATED_PATHS" 2>/dev/null || true
+        fi
+    done
+
+    # Upsert UTF-8 locale guard + Linux/Termux user PATH preservation in ~/.zshenv (runs BEFORE ZLE & in subshells!)
     ZSHENV_BLOCK="if [[ \"\${LC_ALL:-\${LC_CTYPE:-\${LANG:-}}}\" != *[Uu][Tt][Ff]*8* ]]; then
     export LANG=\"${UTF8_LOCALE}\"
     export LC_CTYPE=\"${UTF8_LOCALE}\"
-fi"
+fi
+# Preserve standard Linux/Termux user tool paths (agy, claude, pipx, uv, cargo, go, bun, nvm, etc.)
+typeset -U path PATH
+() {
+    local _tk_d
+    for _tk_d in \\
+        \"\$HOME/.local/bin\" \\
+        \"\$HOME/bin\" \\
+        \"\$HOME/.cargo/bin\" \\
+        \"\$HOME/go/bin\" \\
+        \"/usr/local/go/bin\" \\
+        \"\$HOME/.bun/bin\" \\
+        \"\$HOME/.deno/bin\" \\
+        \"\$HOME/.npm-global/bin\" \\
+        \"\$HOME/.local/share/pnpm\" \\
+        \"\$HOME/.pnpm\" \\
+        \"\$HOME/.volta/bin\" \\
+        \"\$HOME/.pyenv/shims\" \\
+        \"\$HOME/.pyenv/bin\" \\
+        \"\$HOME/.asdf/shims\" \\
+        \"\$HOME/.mise/shims\" \\
+        \"\$HOME/.nvm/versions/node\"/*/bin(N[-1]) \\
+        \"$BIN_DIR\"
+    do
+        [[ -d \"\$_tk_d\" ]] && path=(\"\$_tk_d\" \$path)
+    done
+}
+[[ -r \"\$HOME/.zsh/plugins/termux-kit-prompt/migrated-paths.zsh\" ]] && source \"\$HOME/.zsh/plugins/termux-kit-prompt/migrated-paths.zsh\" 2>/dev/null || true"
     upsert_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<" "$ZSHENV_BLOCK"
 
     # Upsert Cyber-HUD prompt + smart-suggest + clean defaults into ~/.zshrc

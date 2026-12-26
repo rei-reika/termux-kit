@@ -166,6 +166,7 @@ termux-kit update
 ```
 
 ### Troubleshooting
+- **Missing commands like `agy`, `uv`, `claude`, or `cargo` after switching from Bash to Zsh on Linux?** Run `termux-kit update && exec zsh`. Since `v1.3.1`, `install.sh` automatically preserves `~/.local/bin`, `~/bin`, `~/.cargo/bin`, `~/go/bin`, `~/.bun/bin`, `nvm`, and migrates custom `PATH=` exports from `~/.bashrc` & `~/.profile` into `~/.zshenv`.
 - **Still seeing default `~ $` or `localhost#` prompt?** Run `exec zsh` (or `exec bash`) to reload the shell, or check `termux-kit status`.
 - **Want to keep your own prompt (e.g. Powerlevel10k / Starship)?** Add `export TERMUX_KIT_NO_PROMPT=1` above the `# >>> termux-kit >>>` block in `~/.zshrc` or `~/.bashrc`.
 - **Want to switch back to Bash on Termux?** Run `rm -f ~/.termux/shell` and reopen Termux (the Cyber-HUD Bash `PS1` and welcome animation still work).
