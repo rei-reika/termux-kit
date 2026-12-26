@@ -1,0 +1,228 @@
+# =============================================================================
+# termux-kit Global High-Probability Command Dictionary
+# =============================================================================
+# Format: <priority 1..99><TAB><command>
+# Loaded as a fallback tier (always ranked BELOW your own personal history).
+# As soon as you execute any command successfully, it graduates into your
+# personal frecency database automatically.
+# =============================================================================
+
+# --- Termux & Android Essentials ---
+95	pkg update && pkg upgrade -y
+92	pkg install -y
+90	pkg search
+88	pkg uninstall
+85	pkg list-installed
+82	termux-setup-storage
+80	termux-reload-settings
+78	termux-wake-lock
+76	termux-wake-unlock
+75	termux-battery-status
+74	termux-clipboard-get
+74	termux-clipboard-set
+72	termux-open-url
+70	termux-change-repo
+90	proot-distro list
+92	proot-distro login debian
+88	proot-distro login ubuntu
+85	proot-distro install debian
+84	proot-distro install ubuntu
+82	proot-distro backup
+80	termux-kit status
+78	termux-kit update
+76	termux-kit theme
+75	termux-kit prompt hud
+74	termux-kit prompt compact
+
+# --- Git Essentials ---
+98	git status
+96	git add .
+95	git add -p
+94	git commit -m ""
+92	git commit --amend --no-edit
+93	git push origin main
+91	git push -u origin
+90	git pull --rebase
+89	git pull origin main
+88	git fetch --all --prune
+87	git checkout -b
+86	git switch -c
+85	git branch -a
+84	git branch -d
+83	git log --oneline -n 15
+82	git log --oneline --graph --all
+81	git diff
+80	git diff --staged
+79	git stash push -m ""
+78	git stash pop
+77	git stash list
+76	git reset --soft HEAD~1
+75	git reset --hard HEAD
+74	git clone --depth 1
+73	git remote -v
+72	git cherry-pick
+71	git merge --no-ff
+70	git tag -a v1.0.0 -m ""
+
+# --- GitHub CLI (gh) ---
+86	gh auth status
+85	gh auth login
+84	gh repo create --public --source=. --push
+83	gh repo clone
+82	gh repo view --web
+81	gh pr create
+80	gh pr list
+79	gh pr checkout
+78	gh issue list
+77	gh release create
+
+# --- File, Directory & Search ---
+96	ls -la
+94	ls -lh
+92	cd ..
+90	cd -
+88	mkdir -p
+86	cp -r
+85	mv -i
+84	rm -rf
+82	find . -name ""
+81	find . -maxdepth 2 -type f
+80	grep -rn "" .
+79	rg -n ""
+78	chmod +x
+77	chmod 600
+76	chown -R
+75	ln -sf
+74	du -sh *
+73	df -h
+72	tree -L 2
+71	realpath
+70	wc -l
+69	tail -f
+68	head -n 30
+67	less -R
+66	diff -u
+
+# --- Archives & Compression ---
+88	tar -xzvf
+87	tar -czvf archive.tar.gz
+86	tar -xvf
+85	unzip
+84	zip -r archive.zip
+80	gzip -d
+
+# --- Python & Virtual Environments ---
+94	python3 -m venv .venv
+93	source .venv/bin/activate
+92	source venv/bin/activate
+91	pip install -r requirements.txt
+90	pip install -U pip
+89	pip freeze > requirements.txt
+88	pip list
+87	python3 -m http.server 8000
+86	python3 -m json.tool
+85	pytest -q
+84	pytest -v
+83	uv pip install
+82	uv run
+
+# --- Node.js, npm, pnpm, bun ---
+94	npm install
+93	npm run dev
+92	npm run build
+91	npm test
+90	npm install -D
+89	npm install -g
+88	npm outdated
+87	npx create-next-app@latest
+86	pnpm install
+85	pnpm dev
+84	pnpm build
+83	bun install
+82	bun run dev
+81	node -v
+
+# --- APT / Debian / Ubuntu ---
+92	apt update && apt upgrade -y
+90	apt install -y
+88	apt remove -y
+86	apt autoremove -y
+84	apt search
+82	dpkg -l | grep
+
+# --- Networking, SSH & Downloads ---
+92	curl -fsSL
+91	curl -I
+90	curl -X POST -H "Content-Type: application/json" -d '{}'
+88	wget -c
+87	ssh -i ~/.ssh/id_ed25519
+86	ssh-keygen -t ed25519 -C ""
+85	scp -r
+84	rsync -avz --progress
+83	ping -c 4 8.8.8.8
+82	ss -tulnp
+81	netstat -tulnp
+80	ip addr show
+79	dig +short
+78	nc -zv
+
+# --- Process, System & Disk Monitoring ---
+90	ps aux | grep
+88	htop
+86	top
+85	free -h
+84	uptime
+83	uname -a
+82	kill -9
+81	pkill -f
+80	lsof -i :3000
+79	env | sort
+78	which
+77	history | grep
+
+# --- Docker & Containers ---
+88	docker ps -a
+87	docker images
+86	docker compose up -d
+85	docker compose down
+84	docker compose logs -f
+83	docker exec -it
+82	docker build -t .
+81	docker logs -f
+80	docker system prune -f
+
+# --- Tmux & Terminal Multiplexing ---
+88	tmux new -s main
+87	tmux attach -t main
+86	tmux ls
+85	tmux kill-session -t
+
+# --- Media / FFmpeg / Utilities ---
+86	ffmpeg -i input.mp4 -c copy output.mp4
+85	ffmpeg -i input.mp4 -vf "scale=1280:-2" output.mp4
+84	ffmpeg -i input.mp4 -vn -c:a libmp3lame output.mp3
+83	ffprobe -hide_banner -show_format -show_streams
+82	yt-dlp -f bestvideo+bestaudio
+81	yt-dlp -x --audio-format mp3
+80	jq '.'
+
+# --- Text Processing & Editors ---
+85	nano
+84	vim
+83	nvim
+82	sed -n '1,50p'
+81	awk '{print $1}'
+80	sort | uniq -c | sort -rn
+79	base64 -d
+78	sha256sum
+77	openssl rand -hex 32
+76	date "+%Y-%m-%d %H:%M:%S"
+
+# --- Shell & Utilities ---
+84	exec zsh
+83	source ~/.zshrc
+82	smart-stats
+81	smart-sync
+80	smart-forget
+79	welcome --fast
+78	welcome --theme

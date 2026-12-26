@@ -326,7 +326,30 @@ def test_sandbox_install_and_pty() -> None:
         db_txt = (fake_home / ".local/share/zsh-smart/freq.tsv").read_text(encoding="utf-8")
         assert "echo learned_ok_777" in db_txt, "Valid command was not learned!"
         assert "typo_invalid_cmd_999" not in db_txt, "Failed typo command polluted DB!"
-        print("  ✓ Real-PTY UTF-8 backspace, zero banner climb, zero hex escapes, and self-learning passed.")
+
+        # [4/4] Verify global dictionary fallback + personal-beats-global + incremental .bash_history auto-sync!
+        with open(fake_home / ".bash_history", "a", encoding="utf-8") as f:
+            f.write("curl -fsSL https://example.com/autosync_probe_888\n")
+
+        check_script = r"""
+            _sm_compute "docker "
+            print -r -- "GLOBAL_DOCKER=${(j:|:)_sm_cands} || ${(j:|:)_sm_meta}"
+            _sm_compute "git "
+            print -r -- "GIT_TOP=${_sm_cands[1]} || ${_sm_meta[1]}"
+            _sm_compute "curl -fsSL https://example.com/auto"
+            print -r -- "AUTOSYNC=${(j:|:)_sm_cands}"
+        """
+        sync_out = subprocess.check_output(
+            [zsh_bin, "-i", "-c", check_script],
+            env=pty_env,
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        assert "docker ps -a" in sync_out and "global" in sync_out, f"Global dictionary fallback failed: {sync_out}"
+        assert "GIT_TOP=git status || ×3" in sync_out, f"Personal history did not outrank global: {sync_out}"
+        assert "autosync_probe_888" in sync_out, f"Incremental .bash_history auto-sync failed: {sync_out}"
+        print("  ✓ Real-PTY UTF-8 backspace, zero banner climb, global dictionary, and incremental auto-sync passed.")
 
         # Uninstall cleanly & verify user's original .zshrc lines remain intact
         subprocess.run(

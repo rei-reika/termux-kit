@@ -212,6 +212,8 @@ if [ "$INSTALL_SUGGEST" -eq 1 ]; then
     mkdir -p "$PLUG_DIR/zsh-smart-suggest" "$PLUG_DIR/termux-kit-prompt"
     cp "$SRC_DIR/src/suggest/zsh-smart-suggest.plugin.zsh" \
        "$PLUG_DIR/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh"
+    cp "$SRC_DIR/src/suggest/global-commands.txt" \
+       "$PLUG_DIR/zsh-smart-suggest/global-commands.txt"
     cp "$SRC_DIR/src/prompt/cyber-prompt.zsh" \
        "$PLUG_DIR/termux-kit-prompt/cyber-prompt.zsh"
     cp "$SRC_DIR/src/prompt/cyber-prompt.bash" \

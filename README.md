@@ -34,10 +34,14 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
 - **Native Termux MOTD hook**: runs automatically via `~/.termux/motd.sh` only on interactive Termux opens (never breaks scripts or subshells).
 
 ### 2. Personalized Smart Suggestions (`zsh-smart-suggest`)
-- **100% personalized to YOUR habits** — no noisy system plumbing commands you never use.
-- **Frecency + Directory Affinity + Next-Word Stems**:
-  - Ranks suggestions by **execution frequency (`×N`)** × **recency** + bonus for commands frequently used in the **current folder (`here`)**.
-  - Automatically learns multi-word continuations (`next`) when you run a 2-word stem with varying arguments (e.g. `pkg install`, `git commit`).
+- **4-tier probability ranking** — YOUR habits always come first, with curated global essentials filling empty slots:
+  1. **Personal Frecency (`×N`, `×N here`)**: ranked by **execution frequency** × **recency** + boost for commands frequently run in the **current folder (`here`)**.
+  2. **Personal Next-Word Stems (`×N next`)**: automatically learns multi-word continuations (e.g. `pkg install`, `git commit`) when arguments vary.
+  3. **Personal Keyword Matches (`×N match`)**: recalls matching personal commands when you type a middle keyword.
+  4. **Curated Global Dictionary (`global`)**: ~190 high-utility everyday commands (Termux, PRoot, Git, GitHub CLI, Python, Node/npm, Docker, SSH, FFmpeg, Tmux, Linux tools) shown strictly below your personal matches — and once you run any global command successfully, it graduates automatically into your personal model! (Add your own entries in `~/.config/termux-kit/custom-commands.txt`, or disable via `export SMART_SUGGEST_GLOBAL=0`.)
+- **Incremental Auto-Sync & Cross-Tab Live Sync**:
+  - Automatically absorbs new entries from `~/.bash_history` on every new Zsh session without losing personal counts or folder boosts.
+  - Automatically reloads & safe-merges across multiple open Termux tabs whenever another tab learns a new command.
   - **Self-learning & anti-typo**: learns every successful command (`exit 0`) live, and ignores failed typos (`exit != 0`).
 - **Editor-grade UI & zero cursor-climbing bugs**:
   - Inline gray **ghost-text** for the #1 highest-probability continuation + **Top 5 ranked dropdown** rendered natively inside Zsh `POSTDISPLAY` (never corrupts banners above the prompt).

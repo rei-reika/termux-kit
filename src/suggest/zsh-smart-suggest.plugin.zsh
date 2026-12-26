@@ -2,7 +2,15 @@
 # zsh-smart-suggest — Personalized Frecency & Continuation Predictor for Zsh
 # =============================================================================
 # Pure Zsh, zero forks per keystroke (<2ms), self-learning from YOUR executions.
-# Uses multi-line POSTDISPLAY (zero zle -M cursor-climbing bugs!).
+#
+# Features:
+#   - Tier 1: YOUR personal execution history (Frecency = frequency × recency + folder boost)
+#   - Tier 2: YOUR personal 2-word continuation stems (`next`, e.g. `git commit`, `pkg install`)
+#   - Tier 3: YOUR personal substring matches (`match`)
+#   - Tier 4: Curated global high-probability command dictionary (`global` fallback)
+#   - Incremental auto-sync from ~/.bash_history on new session startup
+#   - Cross-tab live sync via zstat mtime (auto-reloads & safe-merges across tabs)
+#   - Multi-line POSTDISPLAY renderer (zero zle -M cursor-climbing bugs!)
 #
 # Shortcuts:
 #   → (at EOL)        Accept #1 / highlighted ghost suggestion
@@ -17,10 +25,11 @@
 # Commands:
 #   smart-stats       Show your top learned commands & frequency
 #   smart-forget CMD  Remove a command/typo from your personal model
-#   smart-sync        Re-import frequencies from .zsh_history & .bash_history
+#   smart-sync        Full re-sync from .zsh_history & .bash_history
 # =============================================================================
 
 zmodload -F zsh/datetime p:EPOCHSECONDS 2>/dev/null || true
+zmodload -F zsh/stat b:zstat 2>/dev/null || true
 autoload -Uz add-zsh-hook add-zle-hook-widget
 setopt MULTIBYTE 2>/dev/null || true
 
@@ -35,30 +44,102 @@ else
     typeset -g _SM_ELLIP="~"
 fi
 
-# --- Storage & In-Memory Model ---
+# --- Storage & Plugin Paths ---
+typeset -g  _SM_PLUGIN_DIR="${${(%):-%x}:A:h}"
 typeset -g  _SM_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zsh-smart"
 typeset -g  _SM_DB="$_SM_DIR/freq.tsv"
+typeset -g  _SM_STATE="$_SM_DIR/sync.state"
 typeset -gi _SM_MAX_SHOW=${SMART_SUGGEST_MAX:-5}
+typeset -gi _SM_USE_GLOBAL=${SMART_SUGGEST_GLOBAL:-1}
+typeset -g  _SM_DB_MTIME=""
+typeset -gi _SM_BASH_LINES=0
 
-# Command frequency, last timestamp, last working directory, and 2-word stem frequency
+# Personal in-memory tables
 typeset -gA _sm_cnt=()
 typeset -gA _sm_ts=()
 typeset -gA _sm_cwd=()
 typeset -gA _sm_stem_cnt=()
 typeset -gA _sm_stem_ts=()
-typeset -gA _sm_stem_maxfull=()  # Highest count of any single full command under this stem
+typeset -gA _sm_stem_maxfull=()
+
+# Curated global dictionary (command -> base priority 1..99)
+typeset -gA _sm_global=()
 
 # Live UI state
-typeset -ga _sm_cands=()       # Top ranked candidate strings
-typeset -ga _sm_meta=()        # Display metadata (e.g. "×12  here")
-typeset -gi _sm_sel=0          # 0 = default (#1 ghosted); 1..N = actively highlighted row
-typeset -g  _sm_last_buf=""    # Cache key to avoid redundant recomputation
-typeset -gi _sm_dismissed=0    # Set by Esc 2x / Ctrl+G until next edit
-typeset -g  _sm_pending_cmd="" # Last command executed (recorded only if exit status == 0)
+typeset -ga _sm_cands=()
+typeset -ga _sm_meta=()
+typeset -gi _sm_sel=0
+typeset -g  _sm_last_buf=""
+typeset -gi _sm_dismissed=0
+typeset -g  _sm_pending_cmd=""
 typeset -g  _sm_pending_cwd=""
 
 # -----------------------------------------------------------------------------
-# Persistence: Load / Record / Seed
+# Helpers: File mtime & Sync State
+# -----------------------------------------------------------------------------
+_sm_file_mtime() {
+    local f="$1"
+    [[ -r "$f" ]] || { REPLY=""; return 1; }
+    if (( $+builtins[zstat] )); then
+        local -a st
+        zstat -A st +mtime "$f" 2>/dev/null && { REPLY="${st[1]}"; return 0; }
+    fi
+    REPLY="$(stat -c %Y "$f" 2>/dev/null || echo "")"
+}
+
+_sm_load_state() {
+    _SM_BASH_LINES=0
+    [[ -r "$_SM_STATE" ]] || return 0
+    local line
+    while IFS= read -r line; do
+        case "$line" in
+            bash_lines=*)
+                local v="${line#bash_lines=}"
+                [[ "$v" == <-> ]] && _SM_BASH_LINES=$v
+                ;;
+        esac
+    done < "$_SM_STATE"
+}
+
+_sm_save_state() {
+    mkdir -p "$_SM_DIR" 2>/dev/null || return 1
+    print -r -- "bash_lines=${_SM_BASH_LINES}" >| "$_SM_STATE"
+}
+
+# -----------------------------------------------------------------------------
+# Global Dictionary Loader (fast pure Zsh, ~3ms)
+# -----------------------------------------------------------------------------
+_sm_load_global() {
+    _sm_global=()
+    (( _SM_USE_GLOBAL )) || return 0
+
+    local -a dict_files=(
+        "$_SM_PLUGIN_DIR/global-commands.txt"
+        "${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/custom-commands.txt"
+    )
+    local df line prio cmd
+    for df in "${dict_files[@]}"; do
+        [[ -r "$df" ]] || continue
+        while IFS= read -r line; do
+            [[ -z "$line" || "$line" == \#* ]] && continue
+            if [[ "$line" == *$'\t'* ]]; then
+                prio="${line%%$'\t'*}"
+                cmd="${line#*$'\t'}"
+                [[ "$prio" != <-> ]] && prio=70
+            else
+                prio=75
+                cmd="$line"
+            fi
+            cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+            cmd="${cmd%"${cmd##*[![:space:]]}"}"
+            (( ${#cmd} < 2 )) && continue
+            _sm_global[$cmd]=$prio
+        done < "$df"
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Persistence: Load / Save / Record / Cross-Tab Sync / Incremental Auto-Sync
 # -----------------------------------------------------------------------------
 _sm_update_stem() {
     local cmd="$1" inc="${2:-1}" ts="${3:-$EPOCHSECONDS}"
@@ -82,7 +163,10 @@ _sm_load_db() {
     _sm_stem_ts=()
     _sm_stem_maxfull=()
 
-    [[ -r "$_SM_DB" ]] || return 0
+    if [[ ! -r "$_SM_DB" ]]; then
+        _SM_DB_MTIME=""
+        return 0
+    fi
 
     local cnt ts dir cmd
     while IFS=$'\x1f' read -r cnt ts dir cmd; do
@@ -92,6 +176,20 @@ _sm_load_db() {
         [[ -n "$dir" && "$dir" != "-" ]] && _sm_cwd[$cmd]="$dir"
         _sm_update_stem "$cmd" "$cnt" "$ts"
     done < "$_SM_DB"
+
+    local REPLY=""
+    _sm_file_mtime "$_SM_DB"
+    _SM_DB_MTIME="$REPLY"
+}
+
+_sm_check_reload() {
+    [[ -r "$_SM_DB" ]] || return 0
+    local REPLY=""
+    _sm_file_mtime "$_SM_DB"
+    if [[ -n "$REPLY" && "$REPLY" != "$_SM_DB_MTIME" ]]; then
+        _sm_load_db
+        _sm_last_buf=""
+    fi
 }
 
 _sm_save_db() {
@@ -105,6 +203,10 @@ _sm_save_db() {
             print -r -- "${_sm_cnt[$cmd]}"$'\x1f'"${_sm_ts[$cmd]:-0}"$'\x1f'"${dir}"$'\x1f'"$cmd"
         done
     } >| "$tmp" && mv -f "$tmp" "$_SM_DB"
+
+    local REPLY=""
+    _sm_file_mtime "$_SM_DB"
+    _SM_DB_MTIME="$REPLY"
 }
 
 _sm_record_exec() {
@@ -115,6 +217,9 @@ _sm_record_exec() {
     [[ "$cmd" == *$'\n'* || "$cmd" == *$'\x1f'* ]] && return 0
     [[ "$cmd" == (exit|clear|cls|smart-forget*) ]] && return 0
 
+    # Safe cross-tab merge: reload latest disk state first if another tab wrote to DB
+    _sm_check_reload
+
     _sm_cnt[$cmd]=$(( ${_sm_cnt[$cmd]:-0} + 1 ))
     _sm_ts[$cmd]=$ts
     [[ -n "$dir" ]] && _sm_cwd[$cmd]="$dir"
@@ -122,7 +227,59 @@ _sm_record_exec() {
     _sm_save_db
 }
 
-# Seed DB from existing .bash_history and .zsh_history (idempotent)
+# Incremental auto-sync on new session startup: absorbs newly appended ~/.bash_history lines
+# without resetting existing personal counts or directory affinity (`here`).
+_sm_auto_sync_incremental() {
+    _sm_load_state
+    local bh="$HOME/.bash_history"
+    [[ -r "$bh" ]] || return 0
+
+    local -i total=0
+    local -i added=0
+    local now=${EPOCHSECONDS:-$(date +%s)}
+    local line cmd
+
+    # Count total lines fast using pure Zsh read
+    local -a all_lines=( "${(@f)$(< "$bh")}" )
+    total=${#all_lines}
+
+    if (( total == _SM_BASH_LINES )); then
+        return 0
+    fi
+
+    # If file shrank/rotated, reset watermark safely without duplicating existing entries
+    local -i start_idx=1
+    if (( total > _SM_BASH_LINES && _SM_BASH_LINES > 0 )); then
+        start_idx=$(( _SM_BASH_LINES + 1 ))
+    elif (( total < _SM_BASH_LINES )); then
+        start_idx=1
+    fi
+
+    local -i i
+    for (( i = start_idx; i <= total; i++ )); do
+        line="${all_lines[$i]}"
+        [[ "$line" == \#* ]] && continue
+        cmd="${line#"${line%%[![:space:]]*}"}"
+        cmd="${cmd%"${cmd##*[![:space:]]}"}"
+        (( ${#cmd} < 3 )) && continue
+        [[ "$cmd" == *$'\x1f'* || "$cmd" == (exit|clear|cls) ]] && continue
+
+        # On rotation fallback, only add commands not yet known
+        if (( total < _SM_BASH_LINES )) && [[ -n "${_sm_cnt[$cmd]}" ]]; then
+            continue
+        fi
+        _sm_cnt[$cmd]=$(( ${_sm_cnt[$cmd]:-0} + 1 ))
+        (( now > ${_sm_ts[$cmd]:-0} )) && _sm_ts[$cmd]=$now
+        _sm_update_stem "$cmd" 1 "$now"
+        (( added++ ))
+    done
+
+    _SM_BASH_LINES=$total
+    _sm_save_state
+    (( added > 0 )) && _sm_save_db
+}
+
+# Full re-sync from existing .bash_history and .zsh_history (idempotent)
 smart-sync() {
     emulate -L zsh
     setopt extendedglob
@@ -140,17 +297,20 @@ smart-sync() {
 
     if [[ -r "$HOME/.bash_history" ]]; then
         while IFS= read -r line; do
+            (( idx++ ))
             [[ "$line" == \#* ]] && continue
             cmd="${line#"${line%%[![:space:]]*}"}"
             cmd="${cmd%"${cmd##*[![:space:]]}"}"
             (( ${#cmd} < 3 )) && continue
             [[ "$cmd" == *$'\x1f'* || "$cmd" == (exit|clear|cls) ]] && continue
-            (( idx++ ))
             ts=$(( now - 86400 * 7 + idx * 10 ))
             _sm_cnt[$cmd]=$(( ${_sm_cnt[$cmd]:-0} + 1 ))
             (( ts > ${_sm_ts[$cmd]:-0} )) && _sm_ts[$cmd]=$ts
             _sm_update_stem "$cmd" 1 "$ts"
         done < "$HOME/.bash_history"
+        _SM_BASH_LINES=$idx
+    else
+        _SM_BASH_LINES=0
     fi
 
     if [[ -r "$HOME/.zsh_history" ]]; then
@@ -175,25 +335,27 @@ smart-sync() {
     fi
 
     _sm_save_db
+    _sm_save_state
     [[ -o interactive ]] && [[ "$1" != "--quiet" ]] && \
-        print -P "%F{51}✓%f Personalized model synced: %B${#_sm_cnt}%b unique commands learned."
+        print -P "%F{51}✓%f Personalized model synced: %B${#_sm_cnt}%b personal + %B${#_sm_global}%b global commands."
 }
 
 smart-stats() {
     emulate -L zsh
+    _sm_check_reload
     local -a rows=()
     local cmd
     for cmd in "${(@k)_sm_cnt}"; do
         rows+=( "${(l:8::0:)_sm_cnt[$cmd]}"$'\t'"$cmd" )
     done
-    print -P "%F{51}── Top Personalized Commands (${#_sm_cnt} learned) ──%f"
+    print -P "%F{51}── Top Personalized Commands (${#_sm_cnt} personal, ${#_sm_global} global) ──%f"
     local r cnt c
     local -i i=0
     for r in "${(@On)rows}"; do
         (( ++i > 15 )) && break
         cnt=$(( 10#${r%%$'\t'*} ))
         c="${r#*$'\t'}"
-        print -P "  %F{177}${(l:3:)i}.%f %F{51}×${(r:4:)cnt}%f $c"
+        print -P "  %F{177}${(l:3:)i}.%f %F{51}${_SM_TIMES}${(r:4:)cnt}%f $c"
     done
 }
 
@@ -204,6 +366,7 @@ smart-forget() {
         print "Usage: smart-forget <exact command>"
         return 1
     fi
+    _sm_check_reload
     if [[ -n "${_sm_cnt[$target]}" ]]; then
         unset "_sm_cnt[$target]" "_sm_ts[$target]" "_sm_cwd[$target]"
         _sm_save_db
@@ -216,7 +379,7 @@ smart-forget() {
 }
 
 # -----------------------------------------------------------------------------
-# Self-Learning Hooks (only learns successful commands!)
+# Self-Learning + Cross-Tab Reload Hooks
 # -----------------------------------------------------------------------------
 _sm_preexec() {
     if [[ "$1" == [[:space:]]* ]]; then
@@ -235,6 +398,9 @@ _sm_precmd() {
         fi
         _sm_pending_cmd=""
         _sm_pending_cwd=""
+    else
+        # Lightweight cross-tab mtime check so other tabs' commands show up immediately
+        _sm_check_reload
     fi
 }
 
@@ -242,7 +408,7 @@ add-zsh-hook preexec _sm_preexec
 add-zsh-hook precmd _sm_precmd
 
 # -----------------------------------------------------------------------------
-# Pure-Zsh Frecency + Continuation Scoring Engine (<2ms, zero forks)
+# Pure-Zsh 4-Tier Scoring Engine: Personal Frecency -> Stems -> Substring -> Global
 # -----------------------------------------------------------------------------
 _sm_compute() {
     local buf="$1"
@@ -256,9 +422,9 @@ _sm_compute() {
     local pat="${(b)buf}"
     local -a scored=()
     local -A seen=()
-    local cmd cnt ts age rec_bonus cwd_bonus score tag
+    local cmd cnt ts age rec_bonus cwd_bonus score tag prio
 
-    # 1. Exact prefix matches from personal command history
+    # Tier 1: Exact prefix matches from YOUR personal command history (score >= 1040)
     local -a matched=( "${(@k)_sm_cnt[(I)${pat}*]}" )
     for cmd in "${matched[@]}"; do
         [[ "$cmd" == "$buf" ]] && continue
@@ -287,12 +453,11 @@ _sm_compute() {
         seen[$cmd]=1
     done
 
-    # 2. High-probability 2-word continuation stems (only when used with MULTIPLE different args!)
+    # Tier 2: High-probability 2-word continuation stems from YOUR history (only multi-arg stems)
     local -a stem_matched=( "${(@k)_sm_stem_cnt[(I)${pat}*]}" )
     for cmd in "${stem_matched[@]}"; do
         [[ "$cmd" == "$buf" || -n "${seen[$cmd]}" ]] && continue
         cnt=${_sm_stem_cnt[$cmd]:-1}
-        # Skip redundant stem if all uses came from a single identical full command
         (( cnt < 2 || cnt <= ${_sm_stem_maxfull[$cmd]:-0} )) && continue
         ts=${_sm_stem_ts[$cmd]:-0}
         age=$(( now - ts ))
@@ -302,7 +467,7 @@ _sm_compute() {
         seen[$cmd]=1
     done
 
-    # 3. Smart substring fallback (only if >=3 chars typed and <3 prefix matches)
+    # Tier 3: Substring matches from YOUR personal history (when >=3 chars and <3 prefix hits)
     if (( ${#scored} < 3 && ${#buf} >= 3 )); then
         local -a sub_matched=( "${(@k)_sm_cnt[(I)*${pat}*]}" )
         for cmd in "${sub_matched[@]}"; do
@@ -315,6 +480,31 @@ _sm_compute() {
             scored+=( "${(l:12::0:)score}"$'\t'"${_SM_TIMES}${cnt} match"$'\t'"$cmd" )
             seen[$cmd]=1
         done
+    fi
+
+    # Tier 4: Curated global high-probability commands (ONLY fills remaining slots below personal!)
+    if (( _SM_USE_GLOBAL && ${#_sm_global} > 0 && ${#scored} < _SM_MAX_SHOW )); then
+        local -a g_matched=( "${(@k)_sm_global[(I)${pat}*]}" )
+        for cmd in "${g_matched[@]}"; do
+            [[ "$cmd" == "$buf" || -n "${seen[$cmd]}" ]] && continue
+            prio=${_sm_global[$cmd]:-70}
+            # Max global score is 199 — ALWAYS strictly below Tier 1/2/3 personal matches!
+            score=$(( 100 + prio ))
+            scored+=( "${(l:12::0:)score}"$'\t'"global"$'\t'"$cmd" )
+            seen[$cmd]=1
+        done
+
+        # Global substring fallback only if still empty and >=3 chars typed
+        if (( ${#scored} == 0 && ${#buf} >= 3 )); then
+            local -a g_sub=( "${(@k)_sm_global[(I)*${pat}*]}" )
+            for cmd in "${g_sub[@]}"; do
+                [[ "$cmd" == "$buf" || -n "${seen[$cmd]}" ]] && continue
+                prio=${_sm_global[$cmd]:-70}
+                score=$(( prio ))
+                scored+=( "${(l:12::0:)score}"$'\t'"global"$'\t'"$cmd" )
+                seen[$cmd]=1
+            done
+        fi
     fi
 
     (( ${#scored} == 0 )) && return 0
@@ -335,7 +525,6 @@ _sm_compute() {
 # Flicker-Free Multi-Line POSTDISPLAY Renderer (Zero zle -M Cursor Climbing!)
 # -----------------------------------------------------------------------------
 _sm_render() {
-    # Always strip our previous highlight annotations first
     region_highlight=( "${(@)region_highlight:#*memo=smart-ghost*}" )
 
     if (( _sm_dismissed )) || [[ -z "$BUFFER" ]]; then
@@ -343,7 +532,6 @@ _sm_render() {
         return 0
     fi
 
-    # Recompute candidates only when buffer actually changed
     if [[ "$BUFFER" != "$_sm_last_buf" ]]; then
         _sm_last_buf="$BUFFER"
         _sm_sel=0
@@ -359,15 +547,13 @@ _sm_render() {
     local top="${_sm_cands[$idx]}"
     local ghost=""
 
-    # Inline ghost text only when cursor is at EOL and candidate extends BUFFER
     if (( CURSOR == ${#BUFFER} )) && [[ "$top" == "$BUFFER"* && "$top" != "$BUFFER" ]]; then
         ghost="${top#$BUFFER}"
     fi
 
-    # Build multi-line dropdown directly inside POSTDISPLAY so ZLE tracks exact row height!
     local -i maxw=$(( ${COLUMNS:-80} - 2 ))
     (( maxw < 24 )) && maxw=24
-    local -i max_rows=$(( ${LINES:-24} - 4 ))
+    local -i max_rows=$(( ${LINES:-24} - 5 ))
     (( max_rows < 1 )) && max_rows=1
     (( max_rows > ${#_sm_cands} )) && max_rows=${#_sm_cands}
 
@@ -375,7 +561,6 @@ _sm_render() {
     local -i base=${#BUFFER}
     local -i pos=$(( base + ${#ghost} ))
 
-    # Style inline ghost text
     if (( ${#ghost} > 0 )); then
         region_highlight+=( "$base $pos fg=242 memo=smart-ghost" )
     fi
@@ -409,7 +594,6 @@ _sm_render() {
         line_end=$(( line_start + ${#line} ))
 
         if (( i == idx )); then
-            # Highlight active row: bright cyan arrow + crisp white text + dim cyan tag
             region_highlight+=( "$line_start $(( line_start + 1 )) fg=51,bold memo=smart-ghost" )
             if [[ -n "$meta" ]]; then
                 meta_start=$(( line_end - ${#meta} ))
@@ -419,7 +603,6 @@ _sm_render() {
                 region_highlight+=( "$(( line_start + 1 )) $line_end fg=255,bold memo=smart-ghost" )
             fi
         else
-            # Unselected row: soft gray command + muted tag
             if [[ -n "$meta" ]]; then
                 meta_start=$(( line_end - ${#meta} ))
                 region_highlight+=( "$line_start $meta_start fg=245 memo=smart-ghost" )
@@ -459,7 +642,6 @@ _sm_line_finish() {
     region_highlight=( "${(@)region_highlight:#*memo=smart-ghost*}" )
 }
 
-# Re-enable suggestions whenever user types or edits
 _sm_self_insert() {
     _sm_dismissed=0
     _sm_sel=0
@@ -473,10 +655,8 @@ _sm_backward_delete() {
 }
 
 # -----------------------------------------------------------------------------
-# Editor-Grade Intuitive Keybinding Widgets (never call _sm_render manually!)
+# Editor-Grade Intuitive Keybinding Widgets
 # -----------------------------------------------------------------------------
-
-# → (Right Arrow): Accept active ghost/selected suggestion at EOL; else move right
 _sm_accept_or_right() {
     if (( CURSOR == ${#BUFFER} && ${#_sm_cands} > 0 && ! _sm_dismissed )); then
         local -i idx=$(( _sm_sel > 0 ? _sm_sel : 1 ))
@@ -492,7 +672,6 @@ _sm_accept_or_right() {
     zle .forward-char
 }
 
-# Ctrl+F / Ctrl+→ / Alt+→: Accept ONE word of the ghost suggestion
 _sm_accept_word() {
     if (( CURSOR == ${#BUFFER} && ${#_sm_cands} > 0 && ! _sm_dismissed )); then
         local -i idx=$(( _sm_sel > 0 ? _sm_sel : 1 ))
@@ -515,7 +694,6 @@ _sm_accept_word() {
     zle .forward-word
 }
 
-# Tab: Accept highlighted/#1 personalized suggestion, OR fallback to standard file completion
 _sm_tab() {
     if (( ${#_sm_cands} > 0 && ! _sm_dismissed )); then
         local -i idx=$(( _sm_sel > 0 ? _sm_sel : 1 ))
@@ -530,7 +708,6 @@ _sm_tab() {
     fi
     POSTDISPLAY=""
     region_highlight=( "${(@)region_highlight:#*memo=smart-ghost*}" )
-    # Lazy-init compinit on first fallback Tab if not yet loaded (keeps shell startup instant!)
     if (( ! $+functions[compdef] )); then
         mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh" 2>/dev/null
         autoload -Uz compinit
@@ -539,7 +716,6 @@ _sm_tab() {
     zle expand-or-complete
 }
 
-# Shift+Tab: Move highlight UP through personalized suggestions
 _sm_shift_tab() {
     if (( ${#_sm_cands} > 0 && ! _sm_dismissed )); then
         if (( _sm_sel <= 1 )); then
@@ -552,7 +728,6 @@ _sm_shift_tab() {
     zle reverse-menu-complete 2>/dev/null || true
 }
 
-# ↓ (Down Arrow): Move highlight DOWN through live suggestion list
 _sm_down() {
     if (( ${#_sm_cands} > 0 && ! _sm_dismissed )); then
         if (( _sm_sel == 0 )); then
@@ -567,7 +742,6 @@ _sm_down() {
     zle .down-line-or-history
 }
 
-# ↑ (Up Arrow): Move highlight UP if browsing list; else normal history-up
 _sm_up() {
     if (( _sm_sel > 0 && ${#_sm_cands} > 0 && ! _sm_dismissed )); then
         if (( _sm_sel > 1 )); then
@@ -581,7 +755,6 @@ _sm_up() {
     zle .up-line-or-history
 }
 
-# Enter: Run selected suggestion if user browsed with ↓/Shift+Tab; else run exact BUFFER
 _sm_accept_line() {
     if (( _sm_sel > 0 && _sm_sel <= ${#_sm_cands} && ! _sm_dismissed )); then
         BUFFER="${_sm_cands[$_sm_sel]}"
@@ -594,7 +767,6 @@ _sm_accept_line() {
     zle .accept-line
 }
 
-# Ctrl+G / Esc 2x: Dismiss live suggestion list
 _sm_dismiss() {
     _sm_dismissed=1
     _sm_sel=0
@@ -602,7 +774,6 @@ _sm_dismiss() {
     region_highlight=( "${(@)region_highlight:#*memo=smart-ghost*}" )
 }
 
-# Ctrl+R: Interactive fuzzy search over ALL personal commands ranked by frecency
 _sm_fzf_history() {
     if ! command -v fzf >/dev/null 2>&1; then
         zle history-incremental-search-backward
@@ -610,6 +781,7 @@ _sm_fzf_history() {
     fi
     POSTDISPLAY=""
     region_highlight=( "${(@)region_highlight:#*memo=smart-ghost*}" )
+    _sm_check_reload
     local -a rows=()
     local cmd cnt ts score selected
     local now=${EPOCHSECONDS:-0}
@@ -617,13 +789,13 @@ _sm_fzf_history() {
         cnt=${_sm_cnt[$cmd]:-1}
         ts=${_sm_ts[$cmd]:-0}
         score=$(( cnt * 1000 + (now - ts < 86400 ? 300 : 0) ))
-        rows+=( "${(l:10::0:)score}"$'\t'"×${(r:4:)cnt}  $cmd" )
+        rows+=( "${(l:10::0:)score}"$'\t'"${_SM_TIMES}${(r:4:)cnt}  $cmd" )
     done
     selected=$(
         print -rl -- "${(@On)rows}" \
         | sed 's/^[0-9]*\t//' \
         | fzf --height=45% --layout=reverse --border --prompt='smart history ❯ ' --query="$LBUFFER" \
-        | sed 's/^×[0-9]*[[:space:]]*//'
+        | sed "s/^${_SM_TIMES}[0-9]*[[:space:]]*//"
     )
     if [[ -n "$selected" ]]; then
         BUFFER="$selected"
@@ -658,9 +830,9 @@ add-zle-hook-widget line-finish     _sm_line_finish
     local _sm_btab="${terminfo[kcbt]:-$'\e[Z'}"
     bindkey '^[[C'    _sm_accept_or_right
     bindkey '^[OC'    _sm_accept_or_right
-    bindkey '^[[1;5C' _sm_accept_word     # Ctrl+→
-    bindkey '^[[1;3C' _sm_accept_word     # Alt+→
-    bindkey '^F'      _sm_accept_word     # Ctrl+F (easy on phone keyboard!)
+    bindkey '^[[1;5C' _sm_accept_word
+    bindkey '^[[1;3C' _sm_accept_word
+    bindkey '^F'      _sm_accept_word
     bindkey '\t'      _sm_tab
     bindkey "$_sm_btab" _sm_shift_tab
     bindkey '^[[B'    _sm_down
@@ -670,13 +842,17 @@ add-zle-hook-widget line-finish     _sm_line_finish
     bindkey '^M'      _sm_accept_line
     bindkey '^J'      _sm_accept_line
     bindkey '^R'      _sm_fzf_history
-    bindkey '^G'      _sm_dismiss         # Ctrl+G dismisses popup cleanly
-    bindkey '\e\e'    _sm_dismiss         # Double-Esc dismisses popup cleanly
+    bindkey '^G'      _sm_dismiss
+    bindkey '\e\e'    _sm_dismiss
 }
 
-# Load personal database (auto-seed from history on very first run)
+# -----------------------------------------------------------------------------
+# Startup: Load Global Dictionary + Personal DB + Incremental Auto-Sync
+# -----------------------------------------------------------------------------
+_sm_load_global
 if [[ ! -r "$_SM_DB" ]]; then
     smart-sync --quiet
 else
     _sm_load_db
+    _sm_auto_sync_incremental
 fi
