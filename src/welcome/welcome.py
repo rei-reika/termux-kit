@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-termux-kit — Epic Cyber-HUD Welcome Animation
-Zero-dependency, 24-bit TrueColor, responsive, skippable on any keypress.
-Works natively on Android Termux as well as PRoot-Distro / Linux terminals.
+termux-kit — Epic Cyber-HUD Welcome Animation for Termux & Native Linux Distros
+Zero-dependency, 24-bit TrueColor (with 256-color fallback), auto-detects OS/distro
+& terminal emulator, responsive across wide/portrait/narrow screens, skippable anytime.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ except ImportError:
 
 
 # ---------------------------------------------------------------------------
-# Themes (24-bit TrueColor RGB palettes)
+# Themes (24-bit TrueColor RGB palettes — classic + Linux distro palettes)
 # ---------------------------------------------------------------------------
 THEMES: dict[str, dict] = {
     "cyber": {
@@ -93,34 +93,296 @@ THEMES: dict[str, dict] = {
         "rain": (200, 90, 255),
         "tag": "SYNTHWAVE // OVERDRIVE",
     },
+    # --- Native Linux Distro Signature Palettes ---
+    "arch": {
+        "face": [(23, 147, 209), (0, 212, 255), (156, 236, 255)],
+        "shadow": (18, 66, 108),
+        "border": [(23, 147, 209), (0, 212, 255), (96, 180, 255)],
+        "accent": (0, 212, 255),
+        "accent2": (23, 147, 209),
+        "muted": (98, 128, 156),
+        "text": (228, 244, 255),
+        "glint": (245, 252, 255),
+        "rain": (23, 180, 240),
+        "tag": "ARCH // ROLLING EDGE",
+    },
+    "debian": {
+        "face": [(255, 56, 112), (215, 10, 83), (168, 30, 122)],
+        "shadow": (104, 16, 48),
+        "border": [(215, 10, 83), (255, 72, 134), (178, 58, 154)],
+        "accent": (255, 72, 134),
+        "accent2": (255, 160, 190),
+        "muted": (146, 106, 124),
+        "text": (255, 236, 242),
+        "glint": (255, 248, 252),
+        "rain": (235, 40, 105),
+        "tag": "DEBIAN // UNIVERSAL OS",
+    },
+    "ubuntu": {
+        "face": [(255, 159, 28), (233, 84, 32), (164, 46, 134)],
+        "shadow": (102, 32, 62),
+        "border": [(233, 84, 32), (255, 138, 42), (148, 42, 126)],
+        "accent": (255, 134, 48),
+        "accent2": (196, 86, 174),
+        "muted": (148, 114, 118),
+        "text": (255, 242, 234),
+        "glint": (255, 250, 236),
+        "rain": (233, 104, 42),
+        "tag": "UBUNTU // HUMANITY OS",
+    },
+    "fedora": {
+        "face": [(60, 110, 180), (81, 162, 218), (186, 232, 255)],
+        "shadow": (28, 54, 104),
+        "border": [(60, 110, 180), (81, 162, 218), (120, 200, 255)],
+        "accent": (81, 180, 240),
+        "accent2": (186, 232, 255),
+        "muted": (104, 126, 158),
+        "text": (232, 244, 255),
+        "glint": (255, 255, 255),
+        "rain": (81, 162, 218),
+        "tag": "FEDORA // WORKSTATION",
+    },
+    "kali": {
+        "face": [(38, 139, 238), (0, 229, 255), (0, 255, 198)],
+        "shadow": (18, 56, 116),
+        "border": [(38, 139, 238), (0, 229, 255), (0, 255, 180)],
+        "accent": (0, 229, 255),
+        "accent2": (38, 139, 238),
+        "muted": (92, 124, 156),
+        "text": (222, 246, 255),
+        "glint": (240, 255, 255),
+        "rain": (0, 205, 245),
+        "tag": "KALI // OFFSEC ENGINE",
+    },
+    "alpine": {
+        "face": [(46, 146, 196), (77, 208, 225), (200, 246, 255)],
+        "shadow": (16, 62, 92),
+        "border": [(13, 120, 168), (77, 208, 225), (156, 234, 245)],
+        "accent": (77, 208, 225),
+        "accent2": (168, 236, 250),
+        "muted": (98, 130, 146),
+        "text": (232, 248, 252),
+        "glint": (255, 255, 255),
+        "rain": (77, 208, 225),
+        "tag": "ALPINE // ZERO BLOAT",
+    },
+    "mint": {
+        "face": [(135, 207, 62), (0, 230, 118), (64, 240, 178)],
+        "shadow": (36, 86, 42),
+        "border": [(135, 207, 62), (0, 230, 118), (110, 235, 150)],
+        "accent": (135, 224, 78),
+        "accent2": (0, 230, 148),
+        "muted": (102, 138, 112),
+        "text": (232, 252, 236),
+        "glint": (246, 255, 244),
+        "rain": (80, 220, 110),
+        "tag": "MINT // FRESH SHELL",
+    },
+    "nixos": {
+        "face": [(82, 119, 195), (126, 186, 228), (186, 224, 255)],
+        "shadow": (40, 58, 108),
+        "border": [(82, 119, 195), (126, 186, 228), (146, 170, 255)],
+        "accent": (126, 186, 228),
+        "accent2": (152, 164, 255),
+        "muted": (106, 122, 158),
+        "text": (234, 242, 255),
+        "glint": (255, 255, 255),
+        "rain": (110, 170, 235),
+        "tag": "NIXOS // DECLARATIVE",
+    },
 }
 
 # ---------------------------------------------------------------------------
-# Precision-aligned Block-Art Logos (strictly single-column glyphs)
+# Precision-Aligned Block-Art Logos per Distro (Strictly Single-Width Glyphs!)
 # ---------------------------------------------------------------------------
-LOGO_WIDE = [
-    "████████╗███████╗██████╗ ███╗   ███╗██╗   ██╗██╗  ██╗",
-    "╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║   ██║╚██╗██╔╝",
-    "   ██║   █████╗  ██████╔╝██╔████╔██║██║   ██║ ╚███╔╝ ",
-    "   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║   ██║ ██╔██╗ ",
-    "   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗",
-    "   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝",
-]  # 53 cols wide
+DISTRO_LOGOS: dict[str, dict[str, list[str]]] = {
+    "termux": {
+        "wide": [
+            "████████╗███████╗██████╗ ███╗   ███╗██╗   ██╗██╗  ██╗",
+            "╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║   ██║╚██╗██╔╝",
+            "   ██║   █████╗  ██████╔╝██╔████╔██║██║   ██║ ╚███╔╝ ",
+            "   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║   ██║ ██╔██╗ ",
+            "   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗",
+            "   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝",
+        ],
+        "compact": [
+            "▀▀█▀▀ █▀▀▀ █▀▀▄ █▄ ▄█ █  █ ▀▄ ▄▀",
+            "  █   █▀▀  █▄▄▀ █ ▀ █ █  █  ▄▀▄ ",
+            "  ▀   ▀▀▀▀ ▀  ▀ ▀   ▀ ▀▀▀▀ ▀   ▀",
+        ],
+        "mini": ["◈ T E R M U X ◈"],
+        "default_theme": "cyber",
+        "default_anim": "matrix",
+    },
+    "arch": {
+        "wide": [
+            "     /\\      █████╗ ██████╗  ██████╗██╗  ██╗",
+            "    /  \\    ██╔══██╗██╔══██╗██╔════╝██║  ██║",
+            "   / /\\ \\   ███████║██████╔╝██║     ███████║",
+            "  / ____ \\  ██╔══██║██╔══██╗██║     ██╔══██║",
+            " /_/    \\_\\ ██║  ██║██║  ██║╚██████╗██║  ██║",
+            "            ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝",
+        ],
+        "compact": [
+            "  ▲   ▄▀▀▄ █▀▀▄ ▄▀▀▀ █  █",
+            " /_\\  █▀▀█ █▄▄▀ █    █▀▀█",
+            "▀   ▀ ▀  ▀ ▀  ▀  ▀▀▀ ▀  ▀",
+        ],
+        "mini": ["▲ A R C H  L I N U X ▲"],
+        "default_theme": "arch",
+        "default_anim": "warp",
+    },
+    "debian": {
+        "wide": [
+            "██████╗ ███████╗██████╗ ██╗ █████╗ ███╗   ██╗",
+            "██╔══██╗██╔════╝██╔══██╗██║██╔══██╗████╗  ██║",
+            "██║  ██║█████╗  ██████╔╝██║███████║██╔██╗ ██║",
+            "██║  ██║██╔══╝  ██╔══██╗██║██╔══██║██║╚██╗██║",
+            "██████╔╝███████╗██████╔╝██║██║  ██║██║ ╚████║",
+            "╚═════╝ ╚══════╝╚═════╝ ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝",
+        ],
+        "compact": [
+            "█▀▀▄ █▀▀▀ █▀▀▄ ▀█▀ ▄▀▀▄ █▄  █",
+            "█  █ █▀▀  █▀▀▄  █  █▀▀█ █ ▀▄█",
+            "▀▀▀  ▀▀▀▀ ▀▀▀  ▀▀▀ ▀  ▀ ▀   ▀",
+        ],
+        "mini": ["◈ D E B I A N ◈"],
+        "default_theme": "debian",
+        "default_anim": "glitch",
+    },
+    "ubuntu": {
+        "wide": [
+            "██╗   ██╗██████╗ ██╗   ██╗███╗   ██╗████████╗██╗   ██╗",
+            "██║   ██║██╔══██╗██║   ██║████╗  ██║╚══██╔══╝██║   ██║",
+            "██║   ██║██████╔╝██║   ██║██╔██╗ ██║   ██║   ██║   ██║",
+            "██║   ██║██╔══██╗██║   ██║██║╚██╗██║   ██║   ██║   ██║",
+            "╚██████╔╝██████╔╝╚██████╔╝██║ ╚████║   ██║   ╚██████╔╝",
+            " ╚═════╝ ╚═════╝  ╚═════╝ ╚═╝  ╚═══╝   ╚═╝    ╚═════╝ ",
+        ],
+        "compact": [
+            "█  █ █▀▀▄ █  █ █▄  █ ▀▀█▀▀ █  █",
+            "█  █ █▀▀▄ █  █ █ ▀▄█   █   █  █",
+            "▀▀▀▀ ▀▀▀  ▀▀▀▀ ▀   ▀   ▀   ▀▀▀▀",
+        ],
+        "mini": ["◈ U B U N T U ◈"],
+        "default_theme": "ubuntu",
+        "default_anim": "wave",
+    },
+    "fedora": {
+        "wide": [
+            "███████╗███████╗██████╗  ██████╗ ██████╗  █████╗ ",
+            "██╔════╝██╔════╝██╔══██╗██╔═══██╗██╔══██╗██╔══██╗",
+            "█████╗  █████╗  ██║  ██║██║   ██║██████╔╝███████║",
+            "██╔══╝  ██╔══╝  ██║  ██║██║   ██║██╔══██╗██╔══██║",
+            "██║     ███████╗██████╔╝╚██████╔╝██║  ██║██║  ██║",
+            "╚═╝     ╚══════╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝",
+        ],
+        "compact": [
+            "█▀▀▀ █▀▀▀ █▀▀▄ ▄▀▀▄ █▀▀▄ ▄▀▀▄",
+            "█▀▀  █▀▀  █  █ █  █ █▄▄▀ █▀▀█",
+            "▀    ▀▀▀▀ ▀▀▀   ▀▀  ▀  ▀ ▀  ▀",
+        ],
+        "mini": ["◈ F E D O R A ◈"],
+        "default_theme": "fedora",
+        "default_anim": "warp",
+    },
+    "kali": {
+        "wide": [
+            "██╗  ██╗ █████╗ ██╗     ██╗",
+            "██║ ██╔╝██╔══██╗██║     ██║",
+            "█████╔╝ ███████║██║     ██║",
+            "██╔═██╗ ██╔══██║██║     ██║",
+            "██║  ██╗██║  ██║███████╗██║",
+            "╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝",
+        ],
+        "compact": [
+            "█  ▄▀ ▄▀▀▄ █    ▀█▀",
+            "█▄▀   █▀▀█ █     █ ",
+            "▀  ▀▄ ▀  ▀ ▀▀▀▀ ▀▀▀",
+        ],
+        "mini": ["◈ K A L I  L I N U X ◈"],
+        "default_theme": "kali",
+        "default_anim": "matrix",
+    },
+    "alpine": {
+        "wide": [
+            " █████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗",
+            "██╔══██╗██║     ██╔══██╗██║████╗  ██║██╔════╝",
+            "███████║██║     ██████╔╝██║██╔██╗ ██║█████╗  ",
+            "██╔══██║██║     ██╔═══╝ ██║██║╚██╗██║██╔══╝  ",
+            "██║  ██║███████╗██║     ██║██║ ╚████║███████╗",
+            "╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═══╝╚══════╝",
+        ],
+        "compact": [
+            "▄▀▀▄ █    █▀▀▄ ▀█▀ █▄  █ █▀▀▀",
+            "█▀▀█ █    █▄▄▀  █  █ ▀▄█ █▀▀ ",
+            "▀  ▀ ▀▀▀▀ ▀    ▀▀▀ ▀   ▀ ▀▀▀▀",
+        ],
+        "mini": ["▲ A L P I N E ▲"],
+        "default_theme": "alpine",
+        "default_anim": "wave",
+    },
+    "mint": {
+        "wide": [
+            "███╗   ███╗██╗███╗   ██╗████████╗",
+            "████╗ ████║██║████╗  ██║╚══██╔══╝",
+            "██╔████╔██║██║██╔██╗ ██║   ██║   ",
+            "██║╚██╔╝██║██║██║╚██╗██║   ██║   ",
+            "██║ ╚═╝ ██║██║██║ ╚████║   ██║   ",
+            "╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝   ╚═╝   ",
+        ],
+        "compact": [
+            "█▄ ▄█ ▀█▀ █▄  █ ▀▀█▀▀",
+            "█ ▀ █  █  █ ▀▄█   █  ",
+            "▀   ▀ ▀▀▀ ▀   ▀   ▀  ",
+        ],
+        "mini": ["◈ L I N U X  M I N T ◈"],
+        "default_theme": "mint",
+        "default_anim": "wave",
+    },
+    "nixos": {
+        "wide": [
+            "███╗   ██╗██╗██╗  ██╗ ██████╗ ███████╗",
+            "████╗  ██║██║╚██╗██╔╝██╔═══██╗██╔════╝",
+            "██╔██╗ ██║██║ ╚███╔╝ ██║   ██║███████╗",
+            "██║╚██╗██║██║ ██╔██╗ ██║   ██║╚════██║",
+            "██║ ╚████║██║██╔╝ ██╗╚██████╔╝███████║",
+            "╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝",
+        ],
+        "compact": [
+            "█▄  █ ▀█▀ ▀▄ ▄▀ ▄▀▀▄ ▄▀▀▀",
+            "█ ▀▄█  █   ▄▀▄  █  █  ▀▀▄",
+            "▀   ▀ ▀▀▀ ▀   ▀  ▀▀  ▀▀▀ ",
+        ],
+        "mini": ["❄ N I X O S ❄"],
+        "default_theme": "nixos",
+        "default_anim": "warp",
+    },
+    "linux": {
+        "wide": [
+            "██╗     ██╗███╗   ██╗██╗   ██╗██╗  ██╗",
+            "██║     ██║████╗  ██║██║   ██║╚██╗██╔╝",
+            "██║     ██║██╔██╗ ██║██║   ██║ ╚███╔╝ ",
+            "██║     ██║██║╚██╗██║██║   ██║ ██╔██╗ ",
+            "███████╗██║██║ ╚████║╚██████╔╝██╔╝ ██╗",
+            "╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝  ╚═╝",
+        ],
+        "compact": [
+            "█    ▀█▀ █▄  █ █  █ ▀▄ ▄▀",
+            "█     █  █ ▀▄█ █  █  ▄▀▄ ",
+            "▀▀▀▀ ▀▀▀ ▀   ▀ ▀▀▀▀ ▀   ▀",
+        ],
+        "mini": ["◈ L I N U X ◈"],
+        "default_theme": "cyber",
+        "default_anim": "glitch",
+    },
+}
 
-LOGO_COMPACT = [
-    "▀▀█▀▀ █▀▀▀ █▀▀▄ █▄ ▄█ █  █ ▀▄ ▄▀",
-    "  █   █▀▀  █▄▄▀ █ ▀ █ █  █  ▄▀▄ ",
-    "  ▀   ▀▀▀▀ ▀  ▀ ▀   ▀ ▀▀▀▀ ▀   ▀",
-]  # 32 cols wide
-
-LOGO_MINI = [
-    "◈ T E R M U X ◈",
-]
-
+ANIM_STYLES = ("matrix", "warp", "wave", "glitch")
 SHADOW_CHARS = set("╗╔║╚╝═")
-FACE_CHARS = set("█▀▄")
-# Strictly single-width glyphs (half-width katakana + cyber symbols) for zero border jitter
 GLITCH_GLYPHS = "01░▒▓ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ◇◆╳┼≡∆λΩ"
+WARP_GLYPHS = "·∙•✦✧+*◦○◇"
+WAVE_GLYPHS = "░▒▓~≈∼≡·"
 
 
 def _resolve_config_dir() -> Path:
@@ -140,17 +402,43 @@ CACHE_PATH = CONF_DIR / ".welcome_device_cache"
 
 
 # ---------------------------------------------------------------------------
-# Color & Easing Helpers
+# Color Depth Detection & Formatting (24-bit TrueColor + 256-color fallback)
 # ---------------------------------------------------------------------------
+def _detect_truecolor() -> bool:
+    ct = os.environ.get("COLORTERM", "").lower()
+    if ct in ("truecolor", "24bit"):
+        return True
+    term = os.environ.get("TERM", "").lower()
+    if any(k in term for k in ("kitty", "alacritty", "wezterm", "ghostty", "foot", "direct", "xterm-256color", "tmux-256color", "screen-256color")):
+        return True
+    if os.environ.get("TERMUX_VERSION") or "com.termux" in os.environ.get("PREFIX", ""):
+        return True
+    if any(os.environ.get(v) for v in ("KITTY_WINDOW_ID", "ALACRITTY_SOCKET", "WEZTERM_EXECUTABLE", "WT_SESSION", "VTE_VERSION", "KONSOLE_VERSION")):
+        return True
+    return False
+
+
+USE_TRUECOLOR = _detect_truecolor()
+RESET = "\033[0m"
+
+
+def _rgb_to_256(r: int, g: int, b: int) -> int:
+    ri = int(round(r / 255 * 5))
+    gi = int(round(g / 255 * 5))
+    bi = int(round(b / 255 * 5))
+    return 16 + 36 * ri + 6 * gi + bi
+
+
 def fg(r: int, g: int, b: int) -> str:
-    return f"\033[38;2;{r};{g};{b}m"
+    if USE_TRUECOLOR:
+        return f"\033[38;2;{r};{g};{b}m"
+    return f"\033[38;5;{_rgb_to_256(r, g, b)}m"
 
 
 def fg_bold(r: int, g: int, b: int) -> str:
-    return f"\033[1;38;2;{r};{g};{b}m"
-
-
-RESET = "\033[0m"
+    if USE_TRUECOLOR:
+        return f"\033[1;38;2;{r};{g};{b}m"
+    return f"\033[1;38;5;{_rgb_to_256(r, g, b)}m"
 
 
 def clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -199,49 +487,146 @@ def scale_rgb(c: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
 
 
 # ---------------------------------------------------------------------------
-# Fast System Telemetry Collector
+# Auto-Detection: Linux Distro, Terminal Emulator & Fast System Telemetry
 # ---------------------------------------------------------------------------
-def get_device_info() -> tuple[str, str]:
-    """Read Android/OS model & version once and cache to avoid subprocess lag."""
+def detect_distro() -> tuple[str, str]:
+    """Return (distro_key, pretty_name) auto-detected from Termux or /etc/os-release."""
+    if "com.termux" in os.environ.get("PREFIX", "") or (
+        os.environ.get("TERMUX_VERSION") and not os.path.exists("/etc/os-release")
+    ):
+        return "termux", "Android Termux"
+
+    os_id = ""
+    id_like = ""
+    pretty = ""
     try:
-        if CACHE_PATH.exists():
-            lines = CACHE_PATH.read_text(encoding="utf-8").splitlines()
-            if len(lines) >= 2 and lines[0]:
-                return lines[0], lines[1]
+        with open("/etc/os-release", "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("ID="):
+                    os_id = line.split("=", 1)[1].strip().strip('"').lower()
+                elif line.startswith("ID_LIKE="):
+                    id_like = line.split("=", 1)[1].strip().strip('"').lower()
+                elif line.startswith("PRETTY_NAME="):
+                    pretty = line.split("=", 1)[1].strip().strip('"')
     except Exception:
         pass
 
-    model = ""
-    os_ver = ""
-    getprop = "/system/bin/getprop"
-    if os.path.exists(getprop):
+    # Map known distros & popular derivatives
+    alias_map = {
+        "arch": "arch",
+        "archlinux": "arch",
+        "endeavouros": "arch",
+        "manjaro": "arch",
+        "cachyos": "arch",
+        "garuda": "arch",
+        "artix": "arch",
+        "debian": "debian",
+        "raspbian": "debian",
+        "ubuntu": "ubuntu",
+        "pop": "ubuntu",
+        "elementary": "ubuntu",
+        "zorin": "ubuntu",
+        "kubuntu": "ubuntu",
+        "fedora": "fedora",
+        "nobara": "fedora",
+        "rhel": "fedora",
+        "rocky": "fedora",
+        "almalinux": "fedora",
+        "kali": "kali",
+        "parrot": "kali",
+        "alpine": "alpine",
+        "linuxmint": "mint",
+        "mint": "mint",
+        "nixos": "nixos",
+    }
+
+    if os_id in alias_map:
+        return alias_map[os_id], pretty or os_id.title()
+    for token in id_like.split():
+        if token in alias_map:
+            return alias_map[token], pretty or os_id.title() or token.title()
+    return "linux", pretty or f"{platform.system()} {platform.release().split('-')[0]}"
+
+
+def detect_terminal() -> str:
+    """Detect the active terminal emulator cleanly (no slow subprocesses)."""
+    if os.environ.get("TERMUX_VERSION") or "com.termux" in os.environ.get("PREFIX", ""):
+        return "termux"
+    if os.environ.get("KITTY_WINDOW_ID"):
+        return "kitty"
+    if os.environ.get("ALACRITTY_SOCKET") or os.environ.get("ALACRITTY_LOG"):
+        return "alacritty"
+    if os.environ.get("WEZTERM_EXECUTABLE") or os.environ.get("TERM_PROGRAM") == "WezTerm":
+        return "wezterm"
+    if os.environ.get("GHOSTTY_RESOURCES_DIR") or "ghostty" in os.environ.get("TERM", "").lower():
+        return "ghostty"
+    if os.environ.get("KONSOLE_VERSION"):
+        return "konsole"
+    if os.environ.get("GNOME_TERMINAL_SCREEN"):
+        return "gnome-term"
+    if os.environ.get("TILIX_ID"):
+        return "tilix"
+    if os.environ.get("WT_SESSION"):
+        return "win-term"
+    if os.environ.get("TMUX"):
+        return "tmux"
+    tp = os.environ.get("TERM_PROGRAM", "").strip()
+    if tp:
+        return tp.lower()[:12]
+    term = os.environ.get("TERM", "").strip()
+    if term:
+        return term.split("-")[0][:12]
+    return "tty"
+
+
+def get_device_info(distro_key: str, pretty_os: str) -> tuple[str, str]:
+    """Read Android model or Linux hostname + OS label (cached on Android)."""
+    if distro_key == "termux":
         try:
-            model = subprocess.check_output(
-                [getprop, "ro.product.model"], timeout=0.35, text=True
-            ).strip()
-            android_ver = subprocess.check_output(
-                [getprop, "ro.build.version.release"], timeout=0.35, text=True
-            ).strip()
-            if android_ver:
-                os_ver = f"Android {android_ver}"
+            if CACHE_PATH.exists():
+                lines = CACHE_PATH.read_text(encoding="utf-8").splitlines()
+                if len(lines) >= 2 and lines[0]:
+                    return lines[0], lines[1]
         except Exception:
             pass
 
-    if not model:
-        model = platform.node() or "Linux"
-    if not os_ver:
-        os_ver = f"{platform.system()} {platform.release().split('-')[0]}"
+        model = ""
+        os_ver = ""
+        getprop = "/system/bin/getprop"
+        if os.path.exists(getprop):
+            try:
+                model = subprocess.check_output(
+                    [getprop, "ro.product.model"], timeout=0.35, text=True
+                ).strip()
+                android_ver = subprocess.check_output(
+                    [getprop, "ro.build.version.release"], timeout=0.35, text=True
+                ).strip()
+                if android_ver:
+                    os_ver = f"Android {android_ver}"
+            except Exception:
+                pass
+        model = model or platform.node() or "Android"
+        os_ver = os_ver or "Android"
+        try:
+            CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            CACHE_PATH.write_text(f"{model}\n{os_ver}\n", encoding="utf-8")
+        except Exception:
+            pass
+        return model, os_ver
 
-    try:
-        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        CACHE_PATH.write_text(f"{model}\n{os_ver}\n", encoding="utf-8")
-    except Exception:
-        pass
+    # Native Linux / PRoot: show clean host + short pretty OS name
+    host = (platform.node() or "linux").split(".")[0]
+    short_os = " ".join(pretty_os.replace("GNU/Linux", "").split())
+    if len(short_os) > 22:
+        short_os = short_os[:21] + "…"
+    return host, short_os
 
-    return model, os_ver
 
+def collect_telemetry(distro_override: str | None = None) -> dict:
+    detected_key, pretty_os = detect_distro()
+    distro_key = distro_override if (distro_override and distro_override in DISTRO_LOGOS) else detected_key
 
-def collect_telemetry() -> dict:
     # Memory from /proc/meminfo
     mem_total_kb = 0
     mem_avail_kb = 0
@@ -265,7 +650,7 @@ def collect_telemetry() -> dict:
         mem_used_gb, mem_total_gb, mem_pct = 0.0, 0.0, 0.0
 
     # Disk usage
-    disk_path = str(Path.home())
+    disk_path = str(Path.home()) if distro_key == "termux" else "/"
     try:
         du = shutil.disk_usage(disk_path)
         disk_used_gb = du.used / (1024**3)
@@ -274,7 +659,7 @@ def collect_telemetry() -> dict:
     except Exception:
         disk_used_gb, disk_total_gb, disk_pct = 0.0, 0.0, 0.0
 
-    # Uptime (uses CLOCK_BOOTTIME fallback on Android 16 where /proc/uptime is restricted)
+    # Uptime (CLOCK_BOOTTIME fallback for Android 16)
     uptime_str = "--"
     secs = None
     try:
@@ -309,12 +694,14 @@ def collect_telemetry() -> dict:
     else:
         greeting = "NIGHT SHIFT"
 
-    model, os_ver = get_device_info()
+    model, os_ver = get_device_info(distro_key, pretty_os)
     shell_name = os.path.basename(os.environ.get("SHELL", "zsh"))
-    termux_ver = os.environ.get("TERMUX_VERSION", "")
+    term_name = detect_terminal()
 
     return {
-        "arch": platform.machine() or "aarch64",
+        "distro": distro_key,
+        "pretty_os": pretty_os,
+        "arch": platform.machine() or "x86_64",
         "cores": os.cpu_count() or 1,
         "mem_used": mem_used_gb,
         "mem_total": mem_total_gb,
@@ -326,7 +713,7 @@ def collect_telemetry() -> dict:
         "model": model,
         "os_ver": os_ver,
         "shell": shell_name,
-        "termux_ver": termux_ver,
+        "terminal": term_name,
         "greeting": greeting,
         "time": now.strftime("%H:%M"),
         "date": now.strftime("%a %d %b"),
@@ -334,35 +721,35 @@ def collect_telemetry() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Config Handling
+# Config Handling (preserves theme, anim, distro, prompt keys cleanly)
 # ---------------------------------------------------------------------------
-def load_saved_theme() -> str:
+def load_config() -> dict[str, str]:
+    cfg: dict[str, str] = {"theme": "auto", "anim": "auto", "distro": "auto"}
     try:
         if CONF_PATH.exists():
             for line in CONF_PATH.read_text(encoding="utf-8").splitlines():
                 line = line.strip()
-                if line.startswith("theme="):
-                    val = line.split("=", 1)[1].strip().lower()
-                    if val in THEMES or val == "random":
-                        return val
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    cfg[k.strip().lower()] = v.strip().lower()
     except Exception:
         pass
-    return "cyber"
+    return cfg
 
 
-def save_theme(name: str) -> None:
+def save_config_key(key: str, value: str) -> None:
     CONF_PATH.parent.mkdir(parents=True, exist_ok=True)
     kept: list[str] = []
     if CONF_PATH.exists():
         for line in CONF_PATH.read_text(encoding="utf-8").splitlines():
-            if not line.strip().startswith("theme="):
+            if not line.strip().startswith(f"{key}="):
                 kept.append(line)
-    kept.insert(0, f"theme={name}")
+    kept.append(f"{key}={value}")
     CONF_PATH.write_text("\n".join(kept) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
-# Frame Renderer
+# Frame Renderer (Supports 4 Distinct Animation Styles + All Distro Logos)
 # ---------------------------------------------------------------------------
 def make_bar(pct: float, width: int, theme: dict) -> str:
     pct = clamp(pct)
@@ -396,6 +783,172 @@ def pad_visible(colored: str, visible_len: int, inner_w: int, align: str = "left
     return colored + (" " * pad)
 
 
+def _render_logo_rows(
+    logo: list[str],
+    progress: float,
+    p_decrypt: float,
+    p_shimmer: float,
+    anim_style: str,
+    theme: dict,
+    rng_seed_cells: list[list[float]],
+    rain_cols: list[tuple[float, float]],
+    is_final: bool,
+) -> list[tuple[str, int]]:
+    """Render logo lines for the selected animation style (matrix | warp | wave | glitch)."""
+    logo_h = len(logo)
+    logo_w = max(len(r) for r in logo)
+    wave_phase = 0.0 if is_final else (progress * 1.4)
+    laser_col = p_decrypt * (logo_w + 5) - 2.5
+
+    rendered: list[tuple[str, int]] = []
+
+    for r_idx, raw_row in enumerate(logo):
+        row_padded = raw_row.ljust(logo_w)
+
+        # Glitch style: horizontal chromatic row-slice alignment lock-in!
+        row_shift = 0
+        if not is_final and anim_style == "glitch" and progress < 0.64:
+            lock_t = clamp((progress - 0.16 - r_idx * 0.05) / 0.34)
+            if lock_t < 1.0:
+                direction = 1 if (r_idx % 2 == 0) else -1
+                jitter = int(round((1.0 - ease_out_cubic(lock_t)) * 9.0 * direction))
+                # Brief micro-glitch snap right before lock
+                if 0.65 < lock_t < 0.90:
+                    jitter = direction * (1 if int(progress * 50 + r_idx) % 2 == 0 else -1)
+                row_shift = jitter
+
+        row_buf: list[str] = []
+        for c_idx in range(logo_w):
+            src_c = c_idx - row_shift
+            ch = row_padded[src_c] if (0 <= src_c < logo_w) else " "
+
+            nx = c_idx / max(1, logo_w - 1)
+            ny = r_idx / max(1, logo_h - 1)
+
+            if is_final:
+                if ch == " ":
+                    row_buf.append(" ")
+                elif ch in SHADOW_CHARS:
+                    sc = lerp_rgb(theme["shadow"], gradient_rgb(theme["face"], nx), 0.22)
+                    row_buf.append(f"{fg(*sc)}{ch}")
+                else:
+                    base_c = gradient_rgb(theme["face"], clamp(nx * 0.85 + ny * 0.15))
+                    row_buf.append(f"{fg_bold(*base_c)}{ch}")
+                continue
+
+            # Compute shimmer boost during Stage 4
+            shimmer_boost = 0.0
+            if 0.0 <= p_shimmer <= 1.0:
+                diag = nx * 0.78 + ny * 0.22
+                beam_pos = lerp(-0.22, 1.22, ease_in_out_sine(p_shimmer))
+                d = abs(diag - beam_pos)
+                if d < 0.14:
+                    shimmer_boost = (1.0 - d / 0.14) ** 2
+
+            cell_jitter = rng_seed_cells[r_idx % len(rng_seed_cells)][c_idx % len(rng_seed_cells[0])]
+
+            # --- Animation Style 1: MATRIX (Rain + Laser Decryption) ---
+            if anim_style == "matrix":
+                reveal_threshold = c_idx + (cell_jitter - 0.5) * 3.0
+                if progress < 0.22 or laser_col < reveal_threshold - 2.2:
+                    speed, offset = rain_cols[c_idx % len(rain_cols)]
+                    drop_y = (progress * speed * 14.0 + offset) % (logo_h + 4.0)
+                    dist = drop_y - r_idx
+                    if 0.0 <= dist < 0.9:
+                        g = GLITCH_GLYPHS[int((progress * 45 + c_idx * 7 + r_idx * 13)) % len(GLITCH_GLYPHS)]
+                        row_buf.append(f"{fg_bold(*theme['glint'])}{g}")
+                    elif 0.9 <= dist < 3.2:
+                        fade = 1.0 - (dist - 0.9) / 2.3
+                        g = GLITCH_GLYPHS[int((progress * 28 + c_idx * 11 + r_idx * 5)) % len(GLITCH_GLYPHS)]
+                        row_buf.append(f"{fg(*scale_rgb(theme['rain'], fade * 0.85))}{g}")
+                    else:
+                        row_buf.append(" ")
+                    continue
+                if abs(laser_col - c_idx) <= 1.25 and p_decrypt < 0.98:
+                    if ch == " ":
+                        row_buf.append(f"{fg(*scale_rgb(theme['accent'], 0.45))}┆")
+                    else:
+                        g = GLITCH_GLYPHS[int((progress * 60 + c_idx * 3 + r_idx * 9)) % len(GLITCH_GLYPHS)]
+                        row_buf.append(f"{fg_bold(*theme['glint'])}{g}")
+                    continue
+
+            # --- Animation Style 2: WARP (Radial Hyperspace Lock-In) ---
+            elif anim_style == "warp":
+                dx = (nx - 0.5) * 2.0
+                dy = (ny - 0.5) * 1.4
+                dist_c = math.hypot(dx, dy)  # 0 at center .. ~1.2 at corners
+                shock_r = ease_out_cubic(clamp((progress - 0.12) / 0.50)) * 1.35
+                if dist_c > shock_r + 0.08:
+                    # Starfield twinkling ahead of shockwave
+                    star_phase = (progress * 18.0 + cell_jitter * 20.0 + c_idx * 0.7) % 6.0
+                    if star_phase < 0.55:
+                        g = WARP_GLYPHS[int(star_phase * 12 + c_idx) % len(WARP_GLYPHS)]
+                        row_buf.append(f"{fg(*scale_rgb(theme['accent'], 0.65))}{g}")
+                    else:
+                        row_buf.append(" ")
+                    continue
+                if abs(dist_c - shock_r) <= 0.11 and progress < 0.68:
+                    g = WARP_GLYPHS[int(progress * 40 + c_idx + r_idx) % len(WARP_GLYPHS)] if ch == " " else ch
+                    row_buf.append(f"{fg_bold(*theme['glint'])}{g}")
+                    continue
+
+            # --- Animation Style 3: WAVE (Plasma Sine Cascade Reveal) ---
+            elif anim_style == "wave":
+                wave_front = ease_in_out_sine(clamp((progress - 0.12) / 0.50)) * (logo_h + 1.5)
+                sine_offset = math.sin(nx * math.pi * 2.5 - progress * 10.0) * 0.85
+                eff_y = r_idx + sine_offset
+                if eff_y > wave_front + 0.4:
+                    # Soft plasma ripple ahead of wave
+                    ripple = 0.5 + 0.5 * math.sin(nx * 10.0 + ny * 6.0 - progress * 14.0)
+                    if ripple > 0.78:
+                        g = WAVE_GLYPHS[int(ripple * 10 + c_idx) % len(WAVE_GLYPHS)]
+                        row_buf.append(f"{fg(*scale_rgb(theme['rain'], 0.45))}{g}")
+                    else:
+                        row_buf.append(" ")
+                    continue
+                if abs(eff_y - wave_front) <= 0.65 and progress < 0.68:
+                    if ch == " ":
+                        row_buf.append(f"{fg(*scale_rgb(theme['accent2'], 0.55))}∼")
+                    else:
+                        row_buf.append(f"{fg_bold(*theme['glint'])}{ch}")
+                    continue
+
+            # --- Animation Style 4: GLITCH (Holo-Projector Sync Lock) ---
+            else:
+                lock_t = clamp((progress - 0.14 - r_idx * 0.05) / 0.36)
+                if lock_t < 0.25:
+                    if cell_jitter > 0.72:
+                        g = GLITCH_GLYPHS[int(progress * 55 + c_idx * 5 + r_idx) % len(GLITCH_GLYPHS)]
+                        row_buf.append(f"{fg(*scale_rgb(theme['accent2'], 0.75))}{g}")
+                    else:
+                        row_buf.append(" ")
+                    continue
+                if lock_t < 0.85 and ch != " " and ((int(progress * 45) + c_idx + r_idx) % 7 == 0):
+                    g = GLITCH_GLYPHS[int(progress * 60 + c_idx * 3) % len(GLITCH_GLYPHS)]
+                    row_buf.append(f"{fg_bold(*theme['glint'])}{g}")
+                    continue
+
+            # Revealed logo cell
+            if ch == " ":
+                row_buf.append(" ")
+            else:
+                grad_t = (nx * 0.85 + ny * 0.15 + math.sin(wave_phase * math.pi) * 0.12) % 1.0
+                if ch in SHADOW_CHARS:
+                    sc = lerp_rgb(theme["shadow"], gradient_rgb(theme["face"], nx), 0.22)
+                    if shimmer_boost > 0:
+                        sc = lerp_rgb(sc, theme["glint"], shimmer_boost * 0.55)
+                    row_buf.append(f"{fg(*sc)}{ch}")
+                else:
+                    base_c = gradient_rgb(theme["face"], clamp(grad_t))
+                    if shimmer_boost > 0:
+                        base_c = lerp_rgb(base_c, theme["glint"], shimmer_boost * 0.88)
+                    row_buf.append(f"{fg_bold(*base_c)}{ch}")
+
+        rendered.append(("".join(row_buf) + RESET, logo_w))
+
+    return rendered
+
+
 def render_frame(
     progress: float,
     cols: int,
@@ -404,19 +957,23 @@ def render_frame(
     rng_seed_cells: list[list[float]],
     rain_cols: list[tuple[float, float]],
     is_final: bool = False,
+    anim_style: str = "matrix",
 ) -> str:
     """Render a single complete frame as one ANSI string (zero flicker)."""
+    distro_spec = DISTRO_LOGOS.get(tel.get("distro", "termux"), DISTRO_LOGOS["linux"])
+
     if cols >= 60:
         tier = "wide"
-        logo = LOGO_WIDE
-        box_w = min(cols - 2, 62)
+        logo = distro_spec["wide"]
+        box_w = min(cols - 2, max(62, max(len(r) for r in logo) + 8))
+        box_w = min(box_w, cols - 2)
     elif cols >= 38:
         tier = "compact"
-        logo = LOGO_COMPACT
+        logo = distro_spec["compact"]
         box_w = min(cols - 2, 46)
     else:
         tier = "mini"
-        logo = LOGO_MINI
+        logo = distro_spec["mini"]
         box_w = max(24, cols - 2)
 
     inner_w = box_w - 2
@@ -432,7 +989,9 @@ def render_frame(
     # --- Top Border ---
     tag_text = f" {theme['tag']} "
     if len(tag_text) > inner_w - 6:
-        tag_text = " TERMUX OS "
+        tag_text = f" {tel.get('distro', 'linux').upper()} OS "
+    if len(tag_text) > inner_w - 4:
+        tag_text = " OS "
     if p_frame < 1.0:
         span = int(round(inner_w * p_frame))
         side_pad = (inner_w - span) // 2
@@ -483,77 +1042,11 @@ def render_frame(
     lines.append(wrap_row("", 0, 0.05))
 
     # --- Logo Block ---
-    logo_h = len(logo)
-    logo_w = max(len(r) for r in logo)
-    wave_phase = 0.0 if is_final else (progress * 1.4)
-    laser_col = p_decrypt * (logo_w + 5) - 2.5
-
-    for r_idx, raw_row in enumerate(logo):
-        row_padded = raw_row.ljust(logo_w)
-        row_buf: list[str] = []
-
-        for c_idx, ch in enumerate(row_padded):
-            nx = c_idx / max(1, logo_w - 1)
-            ny = r_idx / max(1, logo_h - 1)
-
-            if is_final:
-                if ch == " ":
-                    row_buf.append(" ")
-                elif ch in SHADOW_CHARS:
-                    sc = lerp_rgb(theme["shadow"], gradient_rgb(theme["face"], nx), 0.22)
-                    row_buf.append(f"{fg(*sc)}{ch}")
-                else:
-                    base_c = gradient_rgb(theme["face"], clamp(nx * 0.85 + ny * 0.15))
-                    row_buf.append(f"{fg_bold(*base_c)}{ch}")
-                continue
-
-            cell_jitter = rng_seed_cells[r_idx % len(rng_seed_cells)][c_idx % len(rng_seed_cells[0])]
-            reveal_threshold = c_idx + (cell_jitter - 0.5) * 3.0
-
-            if progress < 0.22 or laser_col < reveal_threshold - 2.2:
-                speed, offset = rain_cols[c_idx % len(rain_cols)]
-                drop_y = (progress * speed * 14.0 + offset) % (logo_h + 4.0)
-                dist = drop_y - r_idx
-                if 0.0 <= dist < 0.9:
-                    g = GLITCH_GLYPHS[int((progress * 45 + c_idx * 7 + r_idx * 13)) % len(GLITCH_GLYPHS)]
-                    row_buf.append(f"{fg_bold(*theme['glint'])}{g}")
-                elif 0.9 <= dist < 3.2:
-                    fade = 1.0 - (dist - 0.9) / 2.3
-                    g = GLITCH_GLYPHS[int((progress * 28 + c_idx * 11 + r_idx * 5)) % len(GLITCH_GLYPHS)]
-                    row_buf.append(f"{fg(*scale_rgb(theme['rain'], fade * 0.85))}{g}")
-                else:
-                    row_buf.append(" ")
-            elif abs(laser_col - c_idx) <= 1.25 and p_decrypt < 0.98:
-                if ch == " ":
-                    row_buf.append(f"{fg(*scale_rgb(theme['accent'], 0.45))}┆")
-                else:
-                    g = GLITCH_GLYPHS[int((progress * 60 + c_idx * 3 + r_idx * 9)) % len(GLITCH_GLYPHS)]
-                    row_buf.append(f"{fg_bold(*theme['glint'])}{g}")
-            else:
-                if ch == " ":
-                    row_buf.append(" ")
-                else:
-                    shimmer_boost = 0.0
-                    if 0.0 <= p_shimmer <= 1.0:
-                        diag = nx * 0.78 + ny * 0.22
-                        beam_pos = lerp(-0.22, 1.22, ease_in_out_sine(p_shimmer))
-                        d = abs(diag - beam_pos)
-                        if d < 0.14:
-                            shimmer_boost = (1.0 - d / 0.14) ** 2
-
-                    grad_t = (nx * 0.85 + ny * 0.15 + math.sin(wave_phase * math.pi) * 0.12) % 1.0
-                    if ch in SHADOW_CHARS:
-                        sc = lerp_rgb(theme["shadow"], gradient_rgb(theme["face"], nx), 0.22)
-                        if shimmer_boost > 0:
-                            sc = lerp_rgb(sc, theme["glint"], shimmer_boost * 0.55)
-                        row_buf.append(f"{fg(*sc)}{ch}")
-                    else:
-                        base_c = gradient_rgb(theme["face"], clamp(grad_t))
-                        if shimmer_boost > 0:
-                            base_c = lerp_rgb(base_c, theme["glint"], shimmer_boost * 0.88)
-                        row_buf.append(f"{fg_bold(*base_c)}{ch}")
-
-        row_str = "".join(row_buf) + RESET
+    logo_rows = _render_logo_rows(
+        logo, progress, p_decrypt, p_shimmer, anim_style, theme, rng_seed_cells, rain_cols, is_final
+    )
+    logo_h = len(logo_rows)
+    for r_idx, (row_str, logo_w) in enumerate(logo_rows):
         lines.append(wrap_row(row_str, logo_w, 0.15 + (r_idx / max(1, logo_h)) * 0.35, align="center"))
 
     # --- Subtitle / Greeting Line ---
@@ -637,14 +1130,21 @@ def render_frame(
             status_txt = "◌ BOOTING"
             st_c = theme["muted"]
 
-        sh_part = f"  UP    {tel['uptime']}  •  SH {tel['shell']}"
+        sh_part = f"  UP    {tel['uptime']}  •  {tel['shell']}@{tel['terminal']}"
         st_part = f"{status_txt}  "
+        if len(sh_part) + len(st_part) + 1 > inner_w:
+            sh_part = f"  UP    {tel['uptime']}  •  SH {tel['shell']}"
+            r4_left = (
+                f"  {fg_bold(*lbl_c)}UP{RESET}    {fg(*val_c)}{tel['uptime']}"
+                f"  {fg(*dim_c)}•{RESET}  {fg_bold(*lbl_c)}SH{RESET} {fg(*val_c)}{tel['shell']}"
+            )
+        else:
+            r4_left = (
+                f"  {fg_bold(*lbl_c)}UP{RESET}    {fg(*val_c)}{tel['uptime']}"
+                f"  {fg(*dim_c)}•{RESET}  {fg(*val_c)}{tel['shell']}{fg(*dim_c)}@{fg(*lbl_c)}{tel['terminal']}"
+            )
         gap4 = max(1, inner_w - len(sh_part) - len(st_part))
-        r4 = (
-            f"  {fg_bold(*lbl_c)}UP{RESET}    {fg(*val_c)}{tel['uptime']}"
-            f"  {fg(*dim_c)}•{RESET}  {fg_bold(*lbl_c)}SH{RESET} {fg(*val_c)}{tel['shell']}"
-            f"{' ' * gap4}{fg_bold(*st_c)}{st_part}{RESET}"
-        )
+        r4 = f"{r4_left}{' ' * gap4}{fg_bold(*st_c)}{st_part}{RESET}"
         lines.append(wrap_row(r4, len(sh_part) + gap4 + len(st_part), 0.92))
 
     elif tier == "compact":
@@ -717,24 +1217,44 @@ def render_frame(
 # ---------------------------------------------------------------------------
 # Animation Loop with Safe Terminal Handling & Instant Keypress Skip
 # ---------------------------------------------------------------------------
-def run_animation(theme_name: str, duration: float, static: bool, clear: bool) -> None:
-    if theme_name == "random":
+def run_animation(
+    theme_name: str,
+    anim_name: str,
+    distro_name: str | None,
+    duration: float,
+    static: bool,
+    clear: bool,
+) -> None:
+    tel = collect_telemetry(distro_override=None if distro_name in (None, "auto") else distro_name)
+    distro_spec = DISTRO_LOGOS.get(tel["distro"], DISTRO_LOGOS["linux"])
+
+    if theme_name == "auto":
+        theme_name = distro_spec["default_theme"]
+    elif theme_name == "random":
         theme_name = random.choice(list(THEMES.keys()))
     theme = THEMES.get(theme_name, THEMES["cyber"])
 
-    tel = collect_telemetry()
+    if anim_name == "auto":
+        anim_style = distro_spec["default_anim"]
+    elif anim_name == "random":
+        anim_style = random.choice(ANIM_STYLES)
+    else:
+        anim_style = anim_name if anim_name in ANIM_STYLES else "matrix"
+
     cols = shutil.get_terminal_size((80, 24)).columns
 
     rng = random.Random()
-    rng_seed_cells = [[rng.random() for _ in range(60)] for _ in range(8)]
-    rain_cols = [(rng.uniform(0.75, 1.45), rng.uniform(0.0, 10.0)) for _ in range(60)]
+    rng_seed_cells = [[rng.random() for _ in range(64)] for _ in range(8)]
+    rain_cols = [(rng.uniform(0.75, 1.45), rng.uniform(0.0, 10.0)) for _ in range(64)]
 
     is_tty = sys.stdout.isatty() and sys.stdin.isatty()
 
     if static or not is_tty or duration <= 0:
         if clear and is_tty:
             sys.stdout.write("\033[2J\033[H")
-        sys.stdout.write(render_frame(1.0, cols, theme, tel, rng_seed_cells, rain_cols, is_final=True))
+        sys.stdout.write(
+            render_frame(1.0, cols, theme, tel, rng_seed_cells, rain_cols, is_final=True, anim_style=anim_style)
+        )
         sys.stdout.flush()
         return
 
@@ -776,6 +1296,7 @@ def run_animation(theme_name: str, duration: float, static: bool, clear: bool) -
                 rng_seed_cells=rng_seed_cells,
                 rain_cols=rain_cols,
                 is_final=False,
+                anim_style=anim_style,
             )
 
             cleaned = "\n".join(line + "\033[K" for line in frame_str.split("\n"))
@@ -805,6 +1326,7 @@ def run_animation(theme_name: str, duration: float, static: bool, clear: bool) -
             rng_seed_cells=rng_seed_cells,
             rain_cols=rain_cols,
             is_final=True,
+            anim_style=anim_style,
         )
         cleaned_final = "\n".join(line + "\033[K" for line in final_frame.split("\n"))
         sys.stdout.write("\033[H" + cleaned_final + "\033[J")
@@ -825,51 +1347,45 @@ def run_animation(theme_name: str, duration: float, static: bool, clear: bool) -
 # CLI Entry Point
 # ---------------------------------------------------------------------------
 def main() -> None:
+    valid_themes = ["auto"] + list(THEMES.keys()) + ["random"]
+    valid_anims = ["auto"] + list(ANIM_STYLES) + ["random"]
+    valid_distros = ["auto"] + list(DISTRO_LOGOS.keys())
+
     parser = argparse.ArgumentParser(
         prog="welcome",
-        description="termux-kit Cyber-HUD Welcome Animation",
+        description="termux-kit Cyber-HUD Welcome Animation for Termux & Linux Distros",
     )
-    valid_themes = list(THEMES.keys()) + ["random"]
-    parser.add_argument(
-        "-t", "--theme",
-        choices=valid_themes,
-        default=None,
-        help=f"Preview with theme ({', '.join(valid_themes)})",
-    )
-    parser.add_argument(
-        "--set-theme",
-        choices=valid_themes,
-        default=None,
-        help="Save default theme for future sessions",
-    )
-    parser.add_argument(
-        "--fast",
-        action="store_true",
-        help="Snappy 1.1s animation mode",
-    )
-    parser.add_argument(
-        "--static",
-        action="store_true",
-        help="Render final HUD immediately without animation",
-    )
-    parser.add_argument(
-        "--no-clear",
-        action="store_true",
-        help="Do not clear screen before rendering",
-    )
-    parser.add_argument(
-        "--width",
-        type=int,
-        default=None,
-        help="Simulate a specific terminal width (for testing)",
-    )
+    parser.add_argument("-t", "--theme", choices=valid_themes, default=None, help="Preview with color theme")
+    parser.add_argument("--set-theme", choices=valid_themes, default=None, help="Save default color theme")
+    parser.add_argument("-a", "--anim", choices=valid_anims, default=None, help="Preview animation style (matrix|warp|wave|glitch|random)")
+    parser.add_argument("--set-anim", choices=valid_anims, default=None, help="Save default animation style")
+    parser.add_argument("-d", "--distro", choices=valid_distros, default=None, help="Preview distro logo (arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|linux|termux)")
+    parser.add_argument("--set-distro", choices=valid_distros, default=None, help="Save default distro logo override")
+    parser.add_argument("--fast", action="store_true", help="Snappy 1.1s animation mode")
+    parser.add_argument("--static", action="store_true", help="Render final HUD immediately without animation")
+    parser.add_argument("--no-clear", action="store_true", help="Do not clear screen before rendering")
+    parser.add_argument("--width", type=int, default=None, help="Simulate a specific terminal width")
     args = parser.parse_args()
 
+    cfg = load_config()
+
     if args.set_theme:
-        save_theme(args.set_theme)
+        save_config_key("theme", args.set_theme)
         theme_name = args.set_theme
     else:
-        theme_name = args.theme or load_saved_theme()
+        theme_name = args.theme or cfg.get("theme", "auto")
+
+    if args.set_anim:
+        save_config_key("anim", args.set_anim)
+        anim_name = args.set_anim
+    else:
+        anim_name = args.anim or cfg.get("anim", "auto")
+
+    if args.set_distro:
+        save_config_key("distro", args.set_distro)
+        distro_name = args.set_distro
+    else:
+        distro_name = args.distro or cfg.get("distro", "auto")
 
     duration = 1.1 if args.fast else 2.2
 
@@ -877,11 +1393,11 @@ def main() -> None:
         orig_gts = shutil.get_terminal_size
         shutil.get_terminal_size = lambda fallback=(80, 24): os.terminal_size((args.width, fallback[1]))
         try:
-            run_animation(theme_name, duration, static=args.static, clear=not args.no_clear)
+            run_animation(theme_name, anim_name, distro_name, duration, static=args.static, clear=not args.no_clear)
         finally:
             shutil.get_terminal_size = orig_gts
     else:
-        run_animation(theme_name, duration, static=args.static, clear=not args.no_clear)
+        run_animation(theme_name, anim_name, distro_name, duration, static=args.static, clear=not args.no_clear)
 
 
 if __name__ == "__main__":

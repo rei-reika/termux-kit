@@ -24,7 +24,7 @@ if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
         local conf="$HOME/.termux/welcome.conf"
         [ ! -r "$conf" ] && conf="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.conf"
 
-        local theme="cyber"
+        local theme="auto"
         local style="hud"
         if [ -r "$conf" ]; then
             local line
@@ -35,6 +35,19 @@ if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
                 esac
             done < "$conf"
         fi
+        if [ "$theme" = "auto" ]; then
+            case "$_TK_BASH_ENV" in
+                arch*|endeavouros|manjaro|cachyos) theme="arch" ;;
+                debian|raspbian)                   theme="debian" ;;
+                ubuntu|pop|kubuntu)                theme="ubuntu" ;;
+                fedora|nobara|rhel|rocky)          theme="fedora" ;;
+                kali|parrot)                       theme="kali" ;;
+                alpine)                            theme="alpine" ;;
+                *mint*)                            theme="mint" ;;
+                nixos)                             theme="nixos" ;;
+                *)                                 theme="cyber" ;;
+            esac
+        fi
 
         local c_frame c_env c_path c_git c_ok
         case "$theme" in
@@ -42,6 +55,14 @@ if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
             aurora) c_frame="38";  c_env="50";  c_path="75";  c_git="212"; c_ok="50"  ;;
             ember)  c_frame="166"; c_env="220"; c_path="214"; c_git="203"; c_ok="214" ;;
             synth)  c_frame="99";  c_env="177"; c_path="45";  c_git="209"; c_ok="177" ;;
+            arch)   c_frame="31";  c_env="39";  c_path="45";  c_git="117"; c_ok="45"  ;;
+            debian) c_frame="125"; c_env="197"; c_path="204"; c_git="218"; c_ok="197" ;;
+            ubuntu) c_frame="166"; c_env="208"; c_path="214"; c_git="170"; c_ok="208" ;;
+            fedora) c_frame="61";  c_env="75";  c_path="117"; c_git="153"; c_ok="75"  ;;
+            kali)   c_frame="25";  c_env="39";  c_path="51";  c_git="49";  c_ok="51"  ;;
+            alpine) c_frame="30";  c_env="44";  c_path="81";  c_git="159"; c_ok="44"  ;;
+            mint)   c_frame="34";  c_env="113"; c_path="84";  c_git="156"; c_ok="84"  ;;
+            nixos)  c_frame="62";  c_env="111"; c_path="117"; c_git="147"; c_ok="111" ;;
             *)      c_frame="61";  c_env="141"; c_path="51";  c_git="177"; c_ok="51"  ;;
         esac
 

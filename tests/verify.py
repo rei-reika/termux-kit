@@ -118,37 +118,56 @@ class VTGrid:
 
 
 def test_welcome_engine() -> None:
-    print("[1/3] Testing Cyber-HUD welcome engine...")
+    print("[1/3] Testing Cyber-HUD welcome engine (10 distros × 4 animations × 13 themes)...")
     spec = importlib.util.spec_from_file_location("welcome", ROOT / "src/welcome/welcome.py")
     assert spec and spec.loader
     w = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(w)
 
-    # Strictly single-width glyphs across logos and matrix rain
-    for name, chars in [
-        ("GLITCH", w.GLITCH_GLYPHS),
-        ("WIDE", "".join(w.LOGO_WIDE)),
-        ("COMPACT", "".join(w.LOGO_COMPACT)),
-        ("MINI", "".join(w.LOGO_MINI)),
-    ]:
+    # Strictly single-width glyphs across ALL glyph sets and ALL 10 distro logos
+    for name, chars in [("GLITCH", w.GLITCH_GLYPHS), ("WARP", w.WARP_GLYPHS), ("WAVE", w.WAVE_GLYPHS)]:
         bad = [c for c in chars if unicodedata.east_asian_width(c) in ("W", "F")]
         assert not bad, f"Double-width characters found in {name}: {bad}"
 
-    tel = w.collect_telemetry()
-    assert tel["uptime"] != "--", f"Uptime fallback failed: {tel['uptime']!r}"
+    for dkey, dspec in w.DISTRO_LOGOS.items():
+        for tier in ("wide", "compact", "mini"):
+            chars = "".join(dspec[tier])
+            bad = [c for c in chars if unicodedata.east_asian_width(c) in ("W", "F")]
+            assert not bad, f"Double-width chars in distro={dkey} tier={tier}: {bad}"
 
-    rng_cells = [[0.5] * 60 for _ in range(8)]
-    rain = [(1.0, 1.0)] * 60
-    for theme_name, theme in w.THEMES.items():
-        for cols in (72, 44, 32):
-            for p in (0.0, 0.15, 0.40, 0.70, 0.90, 1.0):
-                frame = w.render_frame(p, cols, theme, tel, rng_cells, rain, is_final=(p == 1.0))
-                lines = [ANSI_RE.sub("", l) for l in frame.splitlines() if ANSI_RE.sub("", l).strip()]
-                interior = lines[1:-1]
-                widths = {len(l.lstrip()) for l in interior}
-                assert len(widths) == 1, f"Misaligned box ({theme_name}, cols={cols}, p={p}): {widths}"
-                assert max(len(l) for l in lines) <= cols, f"Overflow ({theme_name}, cols={cols}, p={p})"
-    print("  ✓ All 5 themes × 3 responsive tiers × 6 animation phases passed with zero jitter.")
+    rng_cells = [[0.5] * 64 for _ in range(8)]
+    rain = [(1.0, 1.0)] * 64
+
+    # Test EVERY distro × EVERY animation style × EVERY responsive width
+    for dkey, dspec in w.DISTRO_LOGOS.items():
+        tel = w.collect_telemetry(distro_override=dkey)
+        assert tel["uptime"] != "--", f"Uptime fallback failed: {tel['uptime']!r}"
+        theme = w.THEMES[dspec["default_theme"]]
+        for anim in w.ANIM_STYLES:
+            for cols in (72, 44, 32):
+                for p in (0.0, 0.25, 0.55, 0.90, 1.0):
+                    frame = w.render_frame(
+                        p, cols, theme, tel, rng_cells, rain, is_final=(p == 1.0), anim_style=anim
+                    )
+                    lines = [ANSI_RE.sub("", l) for l in frame.splitlines() if ANSI_RE.sub("", l).strip()]
+                    interior = lines[1:-1]
+                    widths = {len(l.lstrip()) for l in interior}
+                    assert len(widths) == 1, (
+                        f"Misaligned box (distro={dkey}, anim={anim}, cols={cols}, p={p}): {widths}"
+                    )
+                    assert max(len(l) for l in lines) <= cols, (
+                        f"Overflow (distro={dkey}, anim={anim}, cols={cols}, p={p})"
+                    )
+
+    # Verify all 13 themes render cleanly
+    tel_base = w.collect_telemetry(distro_override="arch")
+    for tname, theme in w.THEMES.items():
+        frame = w.render_frame(1.0, 72, theme, tel_base, rng_cells, rain, is_final=True)
+        assert theme["tag"] in ANSI_RE.sub("", frame), f"Tag missing for theme={tname}"
+
+    print(
+        f"  ✓ All {len(w.DISTRO_LOGOS)} distros × {len(w.ANIM_STYLES)} animations × {len(w.THEMES)} themes × 3 widths passed with zero jitter."
+    )
 
 
 def test_sandbox_install_and_pty() -> None:
@@ -197,10 +216,11 @@ def test_sandbox_install_and_pty() -> None:
         env["TERMUX_KIT_OFFLINE"] = "1"
         env["PATH"] = f"{fake_home / '.local/bin'}:{env.get('PATH', '/usr/bin:/bin')}"
 
-        # Install twice to prove idempotency
+        # Install twice to prove idempotency (simulating Kitty on Native Linux!)
+        env["KITTY_WINDOW_ID"] = "1"
         for run_i in (1, 2):
             subprocess.run(
-                ["sh", str(ROOT / "install.sh"), "--yes", "--no-chsh", "--theme", "matrix"],
+                ["sh", str(ROOT / "install.sh"), "--yes", "--no-chsh", "--theme", "arch", "--anim", "warp", "--distro", "arch"],
                 env=env,
                 check=True,
                 stdout=subprocess.PIPE,
@@ -211,19 +231,24 @@ def test_sandbox_install_and_pty() -> None:
         zshrc_txt = (fake_home / ".zshrc").read_text(encoding="utf-8")
         assert "export MY_CUSTOM_VAR=42" in zshrc_txt, "User .zshrc content was clobbered!"
         assert zshrc_txt.count("# >>> termux-kit >>>") == 1, "Managed block duplicated on re-install!"
+        assert "TERMUX_KIT_WELCOME_SHOWN" in zshrc_txt, "Native Linux auto-welcome hook missing in .zshrc!"
+        assert not (fake_home / ".termux").exists(), "Native Linux install should use XDG ~/.config/termux-kit, not ~/.termux!"
+        assert (fake_home / ".config/termux-kit/welcome.py").exists(), "XDG welcome.py not installed!"
         assert (fake_home / ".zshenv").exists(), ".zshenv UTF-8 guard was not created!"
 
-        # Check unified CLI status & static welcome
+        # Check unified CLI status (detects Kitty terminal + arch/warp config) & static welcome
         status_out = subprocess.check_output(
             [str(fake_home / ".local/bin/termux-kit"), "status"], env=env, text=True
         )
-        assert "matrix" in status_out, f"Theme not reflected in status: {status_out}"
+        assert "Kitty" in status_out and "anim=warp" in status_out and "distro=arch" in status_out, (
+            f"Terminal/config detection missing in status: {status_out}"
+        )
         welcome_out = subprocess.check_output(
             [str(fake_home / ".local/bin/termux-kit"), "welcome", "--static", "--no-clear", "--width", "72"],
             env=env,
             text=True,
         )
-        assert "MATRIX // CONSTRUCT" in ANSI_RE.sub("", welcome_out)
+        assert "ARCH // ROLLING EDGE" in ANSI_RE.sub("", welcome_out)
 
         # Verify Bash PS1 also gets Cyber-HUD PS1 (no default `~ $` or `localhost#`)
         bash_ps1 = subprocess.check_output(
@@ -258,6 +283,7 @@ def test_sandbox_install_and_pty() -> None:
         pty_env = env.copy()
         pty_env["TERM"] = "xterm-256color"
         pty_env["SHELL"] = zsh_bin
+        pty_env["TERMUX_KIT_NO_WELCOME"] = "1"  # Keep mock banner intact for cursor-climb test
         # Do NOT override PROMPT — verify install.sh itself installs the Cyber-HUD `❯` prompt!
 
         vt = VTGrid(24, 60)

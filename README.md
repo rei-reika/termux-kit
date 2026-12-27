@@ -26,12 +26,19 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
 
 ## Features
 
-### 1. Epic Cyber-HUD Welcome Animation (`welcome`)
-- **24-bit TrueColor 4-phase boot sequence**: expanding neon frame + half-width Katakana matrix rain → laser decryption into 3D shaded `TERMUX` block-art → animated live telemetry bars (RAM, Storage, CPU, Device, Uptime) → diagonal holographic shimmer.
-- **Auto-responsive**: adapts cleanly to wide/landscape (`>=60` cols), phone portrait (`38–59` cols), and ultra-narrow (`<38` cols) screens with zero border jitter.
-- **5 built-in themes + random**: `cyber`, `matrix`, `aurora`, `ember`, `synth`, `random`.
-- **Skippable anytime**: press any key (or `Ctrl+C`) to jump straight to the final HUD.
-- **Native Termux MOTD hook**: runs automatically via `~/.termux/motd.sh` only on interactive Termux opens (never breaks scripts or subshells).
+### 1. Epic Cyber-HUD Welcome Animation (`welcome`) — Termux & Native Linux Distros
+- **Auto-detects your OS/Distro & Terminal Emulator**:
+  - **10 custom 3D block-art emblems** with matching signature palettes: `termux`, `arch` (Arch / Manjaro / EndeavourOS / CachyOS), `debian`, `ubuntu` (Ubuntu / Pop!_OS), `fedora` (Fedora / Nobara / RHEL), `kali`, `alpine`, `mint`, `nixos`, and `linux`.
+  - **Detects native Linux terminals automatically** (`Kitty`, `Alacritty`, `WezTerm`, `Ghostty`, `Konsole`, `GNOME Terminal`, `Tilix`, `Windows Terminal`, `tmux`, `Termux`) with automatic 24-bit TrueColor / 256-color adaptation.
+- **4 distinct boot animations (`--anim`)**:
+  - `matrix` — Half-width Katakana digital rain + laser scanline decryption
+  - `warp` — Radial hyperspace starfield shockwave lock-in
+  - `wave` — Flowing plasma sine-wave cascade reveal
+  - `glitch` — Holo-projector horizontal row-slice sync lock
+  - Plus `auto` (picks each distro's signature animation) and `random` (fresh effect every open!).
+- **13 built-in palettes (`--theme`)**: `auto`, `cyber`, `matrix`, `aurora`, `ember`, `synth`, `arch`, `debian`, `ubuntu`, `fedora`, `kali`, `alpine`, `mint`, `nixos`, `random`.
+- **Auto-responsive & skippable**: adapts cleanly across wide (`>=60` cols), portrait (`38–59` cols), and narrow (`<38` cols) screens; press any key (or `Ctrl+C`) to skip immediately.
+- **Auto-wired startup hooks**: uses native `~/.termux/motd.sh` on Android Termux, and a safe once-per-session interactive hook in `~/.zshrc` / `~/.bashrc` on Native Linux / PRoot / WSL (uses clean XDG `~/.config/termux-kit/`, never breaks `scp`/pipes/CI; opt-out with `export TERMUX_KIT_NO_WELCOME=1`).
 
 ### 2. Personalized Smart Suggestions (`zsh-smart-suggest`)
 - **4-tier probability ranking** — YOUR habits always come first, with curated global essentials filling empty slots:
@@ -92,26 +99,32 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
 
 ---
 
-### Option 2: Install Inside PRoot-Distro / Linux (Debian, Ubuntu, etc.)
+### Option 2: Install on Native Linux or PRoot-Distro (Arch, Debian, Ubuntu, Fedora, Kali, Alpine, etc.)
 
-1. **Enter your distro** (example: Debian):
+1. **Install prerequisites** *(optional — `install.sh` also auto-detects `apt`, `pacman`, `dnf`, `zypper`, and `apk`)*:
    ```sh
-   proot-distro login debian
+   # Debian / Ubuntu / Kali / Mint
+   sudo apt update && sudo apt install -y curl git python3 zsh fzf
+
+   # Arch / Manjaro / EndeavourOS
+   sudo pacman -Sy --needed curl git python zsh fzf
+
+   # Fedora / RHEL
+   sudo dnf install -y curl git python3 zsh fzf
+
+   # Alpine
+   sudo apk add curl git python3 zsh fzf
    ```
-2. **Install prerequisites:**
-   ```sh
-   apt update && apt install -y curl git python3 zsh fzf
-   ```
-3. **Run the installer:**
+2. **Run the installer** (automatically detects your distro, terminal emulator, and migrates your existing Bash `PATH` tools like `~/.local/bin/agy`, `cargo`, `nvm`, etc.):
    ```sh
    curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh
    ```
-4. **Start Zsh & verify:**
+3. **Start Zsh & verify:**
    ```sh
    exec zsh
    termux-kit status
    ```
-   > **Note:** On minimal Linux/PRoot containers where `LANG` is unset (`POSIX`), `termux-kit` automatically adds a UTF-8 locale guard (`C.UTF-8`) to `~/.zshenv` and `~/.bashrc` so prompt symbols (`╭─`, `╰─❯`, `▸`) render cleanly without cursor-offset or backspace glitches.
+   > **Note:** On native Linux, `termux-kit` uses standard XDG paths (`~/.config/termux-kit/`), wires the distro Cyber-HUD animation to play automatically once per interactive terminal session, and adds a UTF-8 locale guard (`C.UTF-8`) to prevent cursor-offset glitches on minimal containers.
 
 ---
 
@@ -132,8 +145,10 @@ curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.s
 
 | Flag | Description |
 | :--- | :--- |
-| `--theme <name>` | Set initial theme (`cyber`, `matrix`, `aurora`, `ember`, `synth`, `random`) |
-| `--welcome-only` | Install only the welcome animation (`welcome` + Termux MOTD hook) |
+| `--theme <name>` | Set initial color palette (`auto`, `cyber`, `matrix`, `aurora`, `ember`, `synth`, `arch`, `debian`, `ubuntu`, `fedora`, `kali`, `alpine`, `mint`, `nixos`, `random`) |
+| `--anim <style>` | Set boot animation (`auto`, `matrix`, `warp`, `wave`, `glitch`, `random`) |
+| `--distro <name>` | Override distro emblem (`auto`, `termux`, `arch`, `debian`, `ubuntu`, `fedora`, `kali`, `alpine`, `mint`, `nixos`, `linux`) |
+| `--welcome-only` | Install only the welcome animation (`welcome` + startup hook) |
 | `--suggest-only` | Install only `zsh-smart-suggest` + Cyber-HUD `PS1` (skip welcome animation) |
 | `--no-chsh` | Do not change the default login shell to Zsh |
 | `-y`, `--yes` | Run non-interactively |
@@ -177,14 +192,16 @@ termux-kit update
 ## Usage & CLI
 
 ```sh
-termux-kit welcome              # Replay the Cyber-HUD animation
+termux-kit welcome              # Replay auto-detected distro Cyber-HUD animation
 termux-kit welcome --fast       # Snappy 1.1s animation
 termux-kit welcome --static     # Instant static HUD
-termux-kit theme aurora         # Preview & save default theme (cyber|matrix|aurora|ember|synth|random)
+termux-kit theme auto           # Preview & save palette (auto|cyber|matrix|aurora|ember|synth|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|random)
+termux-kit anim warp            # Preview & save animation style (auto|matrix|warp|wave|glitch|random)
+termux-kit distro arch          # Preview & save distro emblem (auto|termux|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|linux)
 termux-kit prompt hud           # Switch PS1 style: hud (2-line) | compact (1-line)
 termux-kit stats                # Show your top 15 learned personal commands
 termux-kit sync                 # Re-sync personal model from .zsh_history & .bash_history
-termux-kit status               # Show environment, locale, theme, and learned count
+termux-kit status               # Show detected environment, terminal, distro, theme, anim, & learned count
 termux-kit update               # Pull latest release from GitHub
 termux-kit uninstall            # Cleanly remove hooks & files (add --purge to delete learned DB)
 ```
