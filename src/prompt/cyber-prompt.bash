@@ -1,8 +1,8 @@
 # =============================================================================
-# termux-kit Cyber-HUD PS1 Prompt for Bash
+# terminal-kit Cyber-HUD PS1 Prompt for Bash
 # =============================================================================
 # Matching theme-synced Cyber-HUD PS1 for Bash sessions (Termux & PRoot/Linux).
-# Opt-out: export TERMUX_KIT_NO_PROMPT=1 before sourcing.
+# Opt-out: export TERMINAL_KIT_NO_PROMPT=1 before sourcing.
 # =============================================================================
 
 alias ls='ls --color=auto'
@@ -10,7 +10,7 @@ alias ll='ls -la --color=auto'
 alias la='ls -A --color=auto'
 alias grep='grep --color=auto'
 
-if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
+if [ "${TERMINAL_KIT_NO_PROMPT:-0}" != "1" ]; then
     _TK_BASH_ENV="termux"
     if [[ "${PREFIX:-}" != *com.termux* ]]; then
         if [ -r /etc/os-release ]; then
@@ -22,7 +22,7 @@ if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
     _tk_bash_ps1() {
         local last_rc=$?
         local conf="$HOME/.termux/welcome.conf"
-        [ ! -r "$conf" ] && conf="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.conf"
+        [ ! -r "$conf" ] && conf="${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit/welcome.conf"
 
         local theme="auto"
         local style="hud"
@@ -94,7 +94,7 @@ if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
     if [ -n "$_tk_tty_raw" ] && [ "$_tk_tty_raw" != "not a tty" ]; then
         _tk_tty_id="${_tk_tty_raw#/}"
         _tk_tty_id="${_tk_tty_id//\//-}"
-        _TK_BASH_PIDFILE="${TMPDIR:-/tmp}/termux-kit-anim-${UID:-$(id -u)}-${_tk_tty_id}.pid"
+        _TK_BASH_PIDFILE="${TMPDIR:-/tmp}/terminal-kit-anim-${UID:-$(id -u)}-${_tk_tty_id}.pid"
     fi
     unset _tk_tty_raw _tk_tty_id
 

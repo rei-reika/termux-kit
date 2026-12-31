@@ -1,5 +1,5 @@
 # =============================================================================
-# zsh-smart-suggest (v1.5.0) — Context-Aware Frecency & Workflow Predictor
+# zsh-smart-suggest (v2.0.0) — Context-Aware Frecency & Workflow Predictor
 # =============================================================================
 # Pure Zsh, zero forks per keystroke (<2ms), 100% local & self-learning.
 #
@@ -274,7 +274,7 @@ _sm_load_global() {
 
     local -a dict_files=(
         "$_SM_PLUGIN_DIR/global-commands.txt"
-        "${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/custom-commands.txt"
+        "${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit/custom-commands.txt"
     )
     local df line prio cmd
     for df in "${dict_files[@]}"; do

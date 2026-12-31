@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Automated verification suite for termux-kit:
+Automated verification suite for terminal-kit:
   1) Welcome animation: single-width glyphs, zero-jitter alignment across widths & themes, uptime check.
   2) Sandbox install.sh + uninstall.sh: dotfile preservation, idempotency, CLI status/welcome.
   3) Real-PTY Zsh smart-suggest: bare-LANG UTF-8 handling, zero stuck chars on Backspace,
@@ -175,7 +175,7 @@ def test_sandbox_install_and_pty() -> None:
     zsh_bin = shutil.which("zsh")
     assert zsh_bin, "zsh is required to run PTY tests"
 
-    with tempfile.TemporaryDirectory(prefix="termux-kit-test-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="terminal-kit-test-") as tmp:
         fake_home = Path(tmp)
         # Seed pre-existing user dotfile, ~/.local/bin/agy, custom Bash PATH tool, & history
         (fake_home / ".local/bin").mkdir(parents=True, exist_ok=True)
@@ -212,8 +212,8 @@ def test_sandbox_install_and_pty() -> None:
         env["ZDOTDIR"] = str(fake_home)
         env["XDG_DATA_HOME"] = str(fake_home / ".local/share")
         env["XDG_CONFIG_HOME"] = str(fake_home / ".config")
-        env["TERMUX_KIT_USER_BIN"] = "1"
-        env["TERMUX_KIT_OFFLINE"] = "1"
+        env["TERMINAL_KIT_USER_BIN"] = "1"
+        env["TERMINAL_KIT_OFFLINE"] = "1"
         env["PATH"] = f"{fake_home / '.local/bin'}:{env.get('PATH', '/usr/bin:/bin')}"
 
         # Install twice to prove idempotency (simulating Kitty on Native Linux!)
@@ -230,21 +230,21 @@ def test_sandbox_install_and_pty() -> None:
 
         zshrc_txt = (fake_home / ".zshrc").read_text(encoding="utf-8")
         assert "export MY_CUSTOM_VAR=42" in zshrc_txt, "User .zshrc content was clobbered!"
-        assert zshrc_txt.count("# >>> termux-kit >>>") == 1, "Managed block duplicated on re-install!"
-        assert "TERMUX_KIT_WELCOME_SHOWN" in zshrc_txt, "Native Linux auto-welcome hook missing in .zshrc!"
-        assert not (fake_home / ".termux").exists(), "Native Linux install should use XDG ~/.config/termux-kit, not ~/.termux!"
-        assert (fake_home / ".config/termux-kit/welcome.py").exists(), "XDG welcome.py not installed!"
+        assert zshrc_txt.count("# >>> terminal-kit >>>") == 1, "Managed block duplicated on re-install!"
+        assert "TERMINAL_KIT_WELCOME_SHOWN" in zshrc_txt, "Native Linux auto-welcome hook missing in .zshrc!"
+        assert not (fake_home / ".termux").exists(), "Native Linux install should use XDG ~/.config/terminal-kit, not ~/.termux!"
+        assert (fake_home / ".config/terminal-kit/welcome.py").exists(), "XDG welcome.py not installed!"
         assert (fake_home / ".zshenv").exists(), ".zshenv UTF-8 guard was not created!"
 
         # Check unified CLI status (detects Kitty terminal + arch/warp config) & static welcome
         status_out = subprocess.check_output(
-            [str(fake_home / ".local/bin/termux-kit"), "status"], env=env, text=True
+            [str(fake_home / ".local/bin/terminal-kit"), "status"], env=env, text=True
         )
         assert "Kitty" in status_out and "anim=warp" in status_out and "distro=arch" in status_out, (
             f"Terminal/config detection missing in status: {status_out}"
         )
         welcome_out = subprocess.check_output(
-            [str(fake_home / ".local/bin/termux-kit"), "welcome", "--static", "--no-clear", "--width", "72"],
+            [str(fake_home / ".local/bin/terminal-kit"), "welcome", "--static", "--no-clear", "--width", "72"],
             env=env,
             text=True,
         )
@@ -283,7 +283,7 @@ def test_sandbox_install_and_pty() -> None:
         pty_env = env.copy()
         pty_env["TERM"] = "xterm-256color"
         pty_env["SHELL"] = zsh_bin
-        pty_env["TERMUX_KIT_NO_WELCOME"] = "1"  # Keep mock banner intact for cursor-climb test
+        pty_env["TERMINAL_KIT_NO_WELCOME"] = "1"  # Keep mock banner intact for cursor-climb test
         # Do NOT override PROMPT — verify install.sh itself installs the Cyber-HUD `❯` prompt!
 
         vt = VTGrid(24, 60)
@@ -436,7 +436,7 @@ def test_sandbox_install_and_pty() -> None:
         a_env["TERM"] = "xterm-256color"
         t_start = time.perf_counter()
         a_proc = subprocess.Popen(
-            [sys.executable, str(fake_home / ".config/termux-kit/welcome.py"), "--async", "--fast"],
+            [sys.executable, str(fake_home / ".config/terminal-kit/welcome.py"), "--async", "--fast"],
             stdin=a_slave,
             stdout=a_slave,
             stderr=a_slave,
@@ -478,7 +478,7 @@ def test_sandbox_install_and_pty() -> None:
         )
         post_zshrc = (fake_home / ".zshrc").read_text(encoding="utf-8")
         assert "export MY_CUSTOM_VAR=42" in post_zshrc, "Uninstall broke user's original .zshrc!"
-        assert "# >>> termux-kit >>>" not in post_zshrc, "Uninstall left managed block behind!"
+        assert "# >>> terminal-kit >>>" not in post_zshrc, "Uninstall left managed block behind!"
         assert not (fake_home / ".local/share/zsh-smart").exists(), "--purge did not remove DB!"
         print("  ✓ Clean uninstall (--purge) preserved user dotfiles and removed all hooks.")
 
@@ -486,4 +486,4 @@ def test_sandbox_install_and_pty() -> None:
 if __name__ == "__main__":
     test_welcome_engine()
     test_sandbox_install_and_pty()
-    print("\nALL TERMUX-KIT VERIFICATION TESTS PASSED!")
+    print("\nALL TERMINAL-KIT VERIFICATION TESTS PASSED!")

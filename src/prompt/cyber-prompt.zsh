@@ -1,14 +1,14 @@
 # =============================================================================
-# termux-kit Cyber-HUD PS1 Prompt for Zsh
+# terminal-kit Cyber-HUD PS1 Prompt for Zsh
 # =============================================================================
 # Features:
 #   - Auto-detects Termux vs PRoot-Distro / Linux distro (debian, ubuntu, etc.)
-#   - Theme-synced LIVE with `termux-kit theme <name>` (no restart needed!)
-#   - Two styles via `termux-kit prompt <hud|compact>` (default: hud)
+#   - Theme-synced LIVE with `terminal-kit theme <name>` (no restart needed!)
+#   - Two styles via `terminal-kit prompt <hud|compact>` (default: hud)
 #   - Built-in Git branch via vcs_info + exit-code reactive prompt arrow
 #   - UTF-8 / ASCII safe (never causes cursor-offset bugs)
 #
-# Opt-out: export TERMUX_KIT_NO_PROMPT=1 before sourcing.
+# Opt-out: export TERMINAL_KIT_NO_PROMPT=1 before sourcing.
 # =============================================================================
 
 # --- Standard Emacs Navigation Keys & Color Aliases ---
@@ -31,7 +31,7 @@ if [[ -x /data/data/com.termux/files/usr/libexec/termux/command-not-found ]]; th
     }
 fi
 
-if [[ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]]; then
+if [[ "${TERMINAL_KIT_NO_PROMPT:-0}" != "1" ]]; then
     autoload -Uz add-zsh-hook vcs_info
     setopt PROMPT_SUBST
 
@@ -57,7 +57,7 @@ if [[ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]]; then
 
     _tk_refresh_ps1() {
         local conf="$HOME/.termux/welcome.conf"
-        [[ ! -r "$conf" ]] && conf="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.conf"
+        [[ ! -r "$conf" ]] && conf="${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit/welcome.conf"
 
         local theme="auto"
         local style="hud"
@@ -133,7 +133,7 @@ if [[ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]]; then
     _tk_stop_async_welcome() {
         local tty_id="${${TTY#/}//\//-}"
         [[ -z "$tty_id" ]] && return 0
-        local pfile="${TMPDIR:-/tmp}/termux-kit-anim-${UID}-${tty_id}.pid"
+        local pfile="${TMPDIR:-/tmp}/terminal-kit-anim-${UID}-${tty_id}.pid"
         if [[ -r "$pfile" ]]; then
             local apid="$(< "$pfile")"
             [[ "$apid" == <-> ]] && kill -TERM "$apid" 2>/dev/null || true

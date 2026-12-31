@@ -1,5 +1,5 @@
 # =============================================================================
-# termux-kit Global High-Probability Command Dictionary
+# terminal-kit Global High-Probability Command Dictionary
 # =============================================================================
 # Format: <priority 1..99><TAB><command>
 # Loaded as a fallback tier (always ranked BELOW your own personal history).
@@ -28,11 +28,11 @@
 85	proot-distro install debian
 84	proot-distro install ubuntu
 82	proot-distro backup
-80	termux-kit status
-78	termux-kit update
-76	termux-kit theme
-75	termux-kit prompt hud
-74	termux-kit prompt compact
+80	terminal-kit status
+78	terminal-kit update
+76	terminal-kit theme
+75	terminal-kit prompt hud
+74	terminal-kit prompt compact
 
 # --- Git Essentials ---
 98	git status

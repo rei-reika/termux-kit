@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-termux-kit — Epic Cyber-HUD Welcome Animation for Termux & Native Linux Distros
+terminal-kit — Epic Cyber-HUD Welcome Animation for Termux & Native Linux Distros
 Zero-dependency, 24-bit TrueColor (with 256-color fallback), auto-detects OS/distro
 & terminal emulator, responsive across wide/portrait/narrow screens, skippable anytime.
 """
@@ -386,14 +386,14 @@ WAVE_GLYPHS = "░▒▓~≈∼≡·"
 
 
 def _resolve_config_dir() -> Path:
-    env_dir = os.environ.get("TERMUX_KIT_CONF_DIR")
+    env_dir = os.environ.get("TERMINAL_KIT_CONF_DIR")
     if env_dir:
         return Path(env_dir)
     home = Path.home()
     termux_dir = home / ".termux"
     if termux_dir.exists() or "com.termux" in os.environ.get("PREFIX", ""):
         return termux_dir
-    return Path(os.environ.get("XDG_CONFIG_HOME", str(home / ".config"))) / "termux-kit"
+    return Path(os.environ.get("XDG_CONFIG_HOME", str(home / ".config"))) / "terminal-kit"
 
 
 CONF_DIR = _resolve_config_dir()
@@ -1175,7 +1175,7 @@ def render_frame(
         lines.append(wrap_row(f"{fg(*dim_c)}{t2}{RESET}", len(t2), 0.88, align="center"))
 
     # --- Bottom Border ---
-    hint = " termux-kit theme <name> " if is_final and inner_w >= 34 else ""
+    hint = " terminal-kit theme <name> " if is_final and inner_w >= 34 else ""
     if p_frame < 1.0:
         span = int(round(inner_w * p_frame))
         side_pad = (inner_w - span) // 2
@@ -1227,7 +1227,7 @@ def _tty_pid_file() -> Path:
     tmp_base = Path(os.environ.get("TMPDIR", "/tmp"))
     if not tmp_base.exists():
         tmp_base = Path("/tmp")
-    return tmp_base / f"termux-kit-anim-{os.getuid()}-{safe}.pid"
+    return tmp_base / f"terminal-kit-anim-{os.getuid()}-{safe}.pid"
 
 
 def _stop_existing_async_anim(pid_file: Path) -> None:
@@ -1543,7 +1543,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(
         prog="welcome",
-        description="termux-kit Cyber-HUD Welcome Animation for Termux & Linux Distros",
+        description="terminal-kit Cyber-HUD Welcome Animation for Termux & Linux Distros",
     )
     parser.add_argument("-t", "--theme", choices=valid_themes, default=None, help="Preview with color theme")
     parser.add_argument("--set-theme", choices=valid_themes, default=None, help="Save default color theme")

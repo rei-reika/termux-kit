@@ -1,17 +1,17 @@
 #!/usr/bin/env sh
 # =============================================================================
-# termux-kit Installer (v1.5.0)
+# terminal-kit Installer (v2.0.0)
 # Auto-detects Android Termux, PRoot-Distro, WSL, and Native Linux desktops!
 # Auto-detects terminal emulators, Linux distro, and package manager.
 #
 # One-line install:
-#   curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/rei-reika/terminal-kit/main/install.sh | sh
 # =============================================================================
 
 set -eu
 
-REPO_URL="https://github.com/rei-reika/termux-kit.git"
-KIT_DIR="${TERMUX_KIT_HOME:-$HOME/.local/share/termux-kit}"
+REPO_URL="https://github.com/rei-reika/terminal-kit.git"
+KIT_DIR="${TERMINAL_KIT_HOME:-$HOME/.local/share/terminal-kit}"
 
 INSTALL_WELCOME=1
 INSTALL_SUGGEST=1
@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
             ;;
         -h|--help)
             cat <<EOF
-termux-kit installer (v1.5.0)
+terminal-kit installer (v2.0.0)
 
 Options:
   --welcome-only     Install only the Cyber-HUD welcome animation
@@ -171,7 +171,7 @@ else
         ENV_LABEL="Native Linux (${DISTRO_PRETTY})"
     fi
 
-    if [ -w "/usr/local/bin" ] && [ "${TERMUX_KIT_USER_BIN:-0}" != "1" ]; then
+    if [ -w "/usr/local/bin" ] && [ "${TERMINAL_KIT_USER_BIN:-0}" != "1" ]; then
         BIN_DIR="/usr/local/bin"
     else
         BIN_DIR="$HOME/.local/bin"
@@ -180,7 +180,7 @@ else
     if [ -d "$HOME/.termux" ]; then
         CONF_DIR="$HOME/.termux"
     else
-        CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit"
+        CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit"
     fi
 fi
 
@@ -215,7 +215,7 @@ else
         info "Updating existing checkout in $KIT_DIR..."
         git -C "$KIT_DIR" pull --ff-only -q || true
     else
-        info "Cloning termux-kit into $KIT_DIR..."
+        info "Cloning terminal-kit into $KIT_DIR..."
         rm -rf "$KIT_DIR"
         mkdir -p "$(dirname "$KIT_DIR")"
         git clone --depth 1 -q "$REPO_URL" "$KIT_DIR"
@@ -248,7 +248,7 @@ upsert_block() {
     mkdir -p "$(dirname "$target_file")"
     if [ -f "$target_file" ]; then
         if ! grep -qF "$start_marker" "$target_file" 2>/dev/null; then
-            cp "$target_file" "${target_file}.bak.termux-kit"
+            cp "$target_file" "${target_file}.bak.terminal-kit"
         fi
         tmp_f="${target_file}.tmp.$$"
         awk -v s="$start_marker" -v e="$end_marker" '
@@ -263,6 +263,29 @@ upsert_block() {
 
     printf '\n%s\n%s\n%s\n' "$start_marker" "$block_content" "$end_marker" >> "$target_file"
 }
+
+remove_legacy_block() {
+    target_file="$1"
+    start_marker="$2"
+    end_marker="$3"
+    [ -f "$target_file" ] || return 0
+    grep -qF "$start_marker" "$target_file" 2>/dev/null || return 0
+    tmp_f="${target_file}.tmp.$$"
+    awk -v s="$start_marker" -v e="$end_marker" '
+        $0 == s { skip = 1; next }
+        $0 == e { skip = 0; next }
+        !skip { print }
+    ' "$target_file" > "$tmp_f"
+    mv "$tmp_f" "$target_file"
+}
+
+# Migrate seamlessly if upgrading from legacy `termux-kit` name
+for legacy_rc in "$HOME/.zshrc" "$HOME/.zshenv" "$HOME/.bashrc"; do
+    remove_legacy_block "$legacy_rc" "# >>> termux-kit >>>" "# <<< termux-kit <<<"
+    remove_legacy_block "$legacy_rc" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<"
+done
+rm -rf "$HOME/.zsh/plugins/termux-kit-prompt" "$HOME/.local/share/termux-kit" 2>/dev/null || true
+rm -f "$BIN_DIR/termux-kit" 2>/dev/null || true
 
 upsert_conf_key() {
     conf_f="$1"
@@ -307,27 +330,27 @@ EOF
     ok "Installed welcome launcher ($BIN_DIR/welcome)"
 fi
 
-# --- 4. Install Unified CLI (`termux-kit`) ---
-cp "$SRC_DIR/bin/termux-kit" "$BIN_DIR/termux-kit"
-chmod +x "$BIN_DIR/termux-kit"
-ok "Installed CLI manager ($BIN_DIR/termux-kit)"
+# --- 4. Install Unified CLI (`terminal-kit`) ---
+cp "$SRC_DIR/bin/terminal-kit" "$BIN_DIR/terminal-kit"
+chmod +x "$BIN_DIR/terminal-kit"
+ok "Installed CLI manager ($BIN_DIR/terminal-kit)"
 
 # --- 5. Install Personalized Zsh Smart Suggestions + Cyber-HUD PS1 (Zsh & Bash) ---
 if [ "$INSTALL_SUGGEST" -eq 1 ]; then
     info "Installing personalized Zsh smart-suggest engine & Cyber-HUD PS1..."
     PLUG_DIR="$HOME/.zsh/plugins"
-    mkdir -p "$PLUG_DIR/zsh-smart-suggest" "$PLUG_DIR/termux-kit-prompt"
+    mkdir -p "$PLUG_DIR/zsh-smart-suggest" "$PLUG_DIR/terminal-kit-prompt"
     cp "$SRC_DIR/src/suggest/zsh-smart-suggest.plugin.zsh" \
        "$PLUG_DIR/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh"
     cp "$SRC_DIR/src/suggest/global-commands.txt" \
        "$PLUG_DIR/zsh-smart-suggest/global-commands.txt"
     cp "$SRC_DIR/src/prompt/cyber-prompt.zsh" \
-       "$PLUG_DIR/termux-kit-prompt/cyber-prompt.zsh"
+       "$PLUG_DIR/terminal-kit-prompt/cyber-prompt.zsh"
     cp "$SRC_DIR/src/prompt/cyber-prompt.bash" \
-       "$PLUG_DIR/termux-kit-prompt/cyber-prompt.bash"
+       "$PLUG_DIR/terminal-kit-prompt/cyber-prompt.bash"
 
     if [ ! -d "$PLUG_DIR/zsh-syntax-highlighting" ] && command -v git >/dev/null 2>&1; then
-        if [ "${TERMUX_KIT_OFFLINE:-0}" != "1" ]; then
+        if [ "${TERMINAL_KIT_OFFLINE:-0}" != "1" ]; then
             info "Installing zsh-syntax-highlighting..."
             git clone --depth 1 -q https://github.com/zsh-users/zsh-syntax-highlighting.git \
                 "$PLUG_DIR/zsh-syntax-highlighting" 2>/dev/null || warn "Could not clone zsh-syntax-highlighting (offline?); continuing without it."
@@ -340,7 +363,7 @@ if [ "$INSTALL_SUGGEST" -eq 1 ]; then
     fi
 
     # Migrate custom `export PATH=...` lines from ~/.profile & ~/.bashrc into Zsh
-    MIGRATED_PATHS="$PLUG_DIR/termux-kit-prompt/migrated-paths.zsh"
+    MIGRATED_PATHS="$PLUG_DIR/terminal-kit-prompt/migrated-paths.zsh"
     : > "$MIGRATED_PATHS"
     for src_rc in "$HOME/.profile" "$HOME/.bashrc"; do
         if [ -r "$src_rc" ]; then
@@ -381,8 +404,8 @@ typeset -U path PATH
         [[ -d \"\$_tk_d\" ]] && path=(\"\$_tk_d\" \$path)
     done
 }
-[[ -r \"\$HOME/.zsh/plugins/termux-kit-prompt/migrated-paths.zsh\" ]] && source \"\$HOME/.zsh/plugins/termux-kit-prompt/migrated-paths.zsh\" 2>/dev/null || true"
-    upsert_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<" "$ZSHENV_BLOCK"
+[[ -r \"\$HOME/.zsh/plugins/terminal-kit-prompt/migrated-paths.zsh\" ]] && source \"\$HOME/.zsh/plugins/terminal-kit-prompt/migrated-paths.zsh\" 2>/dev/null || true"
+    upsert_block "$HOME/.zshenv" "# >>> terminal-kit zshenv >>>" "# <<< terminal-kit zshenv <<<" "$ZSHENV_BLOCK"
 
     # Interactive non-blocking welcome hook for Native Linux / PRoot / WSL (PS1 appears immediately!)
     LINUX_WELCOME_ZSH=""
@@ -390,14 +413,14 @@ typeset -U path PATH
     if [ "$INSTALL_WELCOME" -eq 1 ] && ! is_termux; then
         LINUX_WELCOME_ZSH="
 # Auto-play Linux Distro Cyber-HUD welcome non-blocking (PS1 appears immediately!)
-if [[ -t 0 && -t 1 && -z \"\${TERMUX_KIT_WELCOME_SHOWN:-}\" && \"\${TERMUX_KIT_NO_WELCOME:-0}\" != \"1\" && -z \"\${CI:-}\" && \"\${SHLVL:-1}\" -le 2 && -f \"$WELCOME_SCRIPT\" ]]; then
-    export TERMUX_KIT_WELCOME_SHOWN=1
+if [[ -t 0 && -t 1 && -z \"\${TERMINAL_KIT_WELCOME_SHOWN:-}\" && \"\${TERMINAL_KIT_NO_WELCOME:-0}\" != \"1\" && -z \"\${CI:-}\" && \"\${SHLVL:-1}\" -le 2 && -f \"$WELCOME_SCRIPT\" ]]; then
+    export TERMINAL_KIT_WELCOME_SHOWN=1
     python3 \"$WELCOME_SCRIPT\" --async
 fi"
         LINUX_WELCOME_BASH="
 # Auto-play Linux Distro Cyber-HUD welcome non-blocking (PS1 appears immediately!)
-if [ -t 0 ] && [ -t 1 ] && [ -z \"\${TERMUX_KIT_WELCOME_SHOWN:-}\" ] && [ \"\${TERMUX_KIT_NO_WELCOME:-0}\" != \"1\" ] && [ -z \"\${CI:-}\" ] && [ \"\${SHLVL:-1}\" -le 2 ] && [ -f \"$WELCOME_SCRIPT\" ]; then
-    export TERMUX_KIT_WELCOME_SHOWN=1
+if [ -t 0 ] && [ -t 1 ] && [ -z \"\${TERMINAL_KIT_WELCOME_SHOWN:-}\" ] && [ \"\${TERMINAL_KIT_NO_WELCOME:-0}\" != \"1\" ] && [ -z \"\${CI:-}\" ] && [ \"\${SHLVL:-1}\" -le 2 ] && [ -f \"$WELCOME_SCRIPT\" ]; then
+    export TERMINAL_KIT_WELCOME_SHOWN=1
     python3 \"$WELCOME_SCRIPT\" --async
 fi"
     fi
@@ -417,8 +440,8 @@ if [[ -r \"\${XDG_CACHE_HOME:-\$HOME/.cache}/zsh/compdump\" ]]; then
     compinit -u -C -d \"\${XDG_CACHE_HOME:-\$HOME/.cache}/zsh/compdump\"
 fi
 
-if [[ -f \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh\" ]]; then
-    source \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh\"
+if [[ -f \"\$HOME/.zsh/plugins/terminal-kit-prompt/cyber-prompt.zsh\" ]]; then
+    source \"\$HOME/.zsh/plugins/terminal-kit-prompt/cyber-prompt.zsh\"
 fi
 if [[ -f \"\$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh\" ]]; then
     source \"\$HOME/.zsh/plugins/zsh-smart-suggest/zsh-smart-suggest.plugin.zsh\"
@@ -426,21 +449,21 @@ fi
 if [[ -f \"\$HOME/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh\" ]]; then
     source \"\$HOME/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh\"
 fi${LINUX_WELCOME_ZSH}"
-    upsert_block "$HOME/.zshrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$ZSHRC_BLOCK"
+    upsert_block "$HOME/.zshrc" "# >>> terminal-kit >>>" "# <<< terminal-kit <<<" "$ZSHRC_BLOCK"
 
     BASHRC_BLOCK="case \"\${LC_ALL:-\${LC_CTYPE:-\${LANG:-}}}\" in
     *[Uu][Tt][Ff]*8*) ;;
     *) export LANG=\"${UTF8_LOCALE}\" LC_CTYPE=\"${UTF8_LOCALE}\" ;;
 esac
 export PATH=\"$BIN_DIR:\$HOME/.local/bin:\$PATH\"
-if [ -f \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.bash\" ]; then
-    . \"\$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.bash\"
+if [ -f \"\$HOME/.zsh/plugins/terminal-kit-prompt/cyber-prompt.bash\" ]; then
+    . \"\$HOME/.zsh/plugins/terminal-kit-prompt/cyber-prompt.bash\"
 fi${LINUX_WELCOME_BASH}"
-    upsert_block "$HOME/.bashrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$BASHRC_BLOCK"
+    upsert_block "$HOME/.bashrc" "# >>> terminal-kit >>>" "# <<< terminal-kit <<<" "$BASHRC_BLOCK"
     ok "Configured ~/.zshenv, ~/.zshrc, and ~/.bashrc (Cyber-HUD PS1 + smart suggestions + auto-welcome)"
 
     if command -v zsh >/dev/null 2>&1; then
-        HOME="$HOME" ZDOTDIR="$HOME" TERMUX_KIT_NO_WELCOME=1 zsh -i -c 'smart-sync --quiet' </dev/null >/dev/null 2>&1 || true
+        HOME="$HOME" ZDOTDIR="$HOME" TERMINAL_KIT_NO_WELCOME=1 zsh -i -c 'smart-sync --quiet' </dev/null >/dev/null 2>&1 || true
         ok "Seeded personalized suggestion model from existing shell history"
     fi
 
@@ -459,20 +482,20 @@ fi${LINUX_WELCOME_BASH}"
     fi
 elif [ "$INSTALL_WELCOME" -eq 1 ] && ! is_termux; then
     # Even with --welcome-only on Native Linux, wire non-blocking startup welcome cleanly!
-    LINUX_ONLY_HOOK="if [ -t 0 ] && [ -t 1 ] && [ -z \"\${TERMUX_KIT_WELCOME_SHOWN:-}\" ] && [ \"\${TERMUX_KIT_NO_WELCOME:-0}\" != \"1\" ] && [ -z \"\${CI:-}\" ] && [ \"\${SHLVL:-1}\" -le 2 ] && [ -f \"$WELCOME_SCRIPT\" ]; then
-    export TERMUX_KIT_WELCOME_SHOWN=1
+    LINUX_ONLY_HOOK="if [ -t 0 ] && [ -t 1 ] && [ -z \"\${TERMINAL_KIT_WELCOME_SHOWN:-}\" ] && [ \"\${TERMINAL_KIT_NO_WELCOME:-0}\" != \"1\" ] && [ -z \"\${CI:-}\" ] && [ \"\${SHLVL:-1}\" -le 2 ] && [ -f \"$WELCOME_SCRIPT\" ]; then
+    export TERMINAL_KIT_WELCOME_SHOWN=1
     python3 \"$WELCOME_SCRIPT\" --async
 fi"
-    upsert_block "$HOME/.bashrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$LINUX_ONLY_HOOK"
-    [ -f "$HOME/.zshrc" ] && upsert_block "$HOME/.zshrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$LINUX_ONLY_HOOK"
+    upsert_block "$HOME/.bashrc" "# >>> terminal-kit >>>" "# <<< terminal-kit <<<" "$LINUX_ONLY_HOOK"
+    [ -f "$HOME/.zshrc" ] && upsert_block "$HOME/.zshrc" "# >>> terminal-kit >>>" "# <<< terminal-kit <<<" "$LINUX_ONLY_HOOK"
 fi
 
 printf '\n'
-ok "termux-kit v1.5.0 installed for ${ENV_LABEL} (${ACTIVE_TERM})!"
+ok "terminal-kit v2.0.0 installed for ${ENV_LABEL} (${ACTIVE_TERM})!"
 printf '  Try now:\n'
-printf '    termux-kit welcome              # Play auto-detected distro Cyber-HUD animation\n'
-printf '    termux-kit anim warp            # Switch animation (auto|matrix|warp|wave|glitch|random)\n'
-printf '    termux-kit distro arch          # Preview/set distro logo (auto|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|linux|termux)\n'
-printf '    termux-kit theme auto           # Switch palette (auto|cyber|matrix|aurora|ember|synth|arch|debian|ubuntu|fedora|kali|random)\n'
-printf '    termux-kit status               # Inspect detected terminal, distro, theme & learned commands\n'
+printf '    terminal-kit welcome              # Play auto-detected distro Cyber-HUD animation\n'
+printf '    terminal-kit anim warp            # Switch animation (auto|matrix|warp|wave|glitch|random)\n'
+printf '    terminal-kit distro arch          # Preview/set distro logo (auto|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|linux|termux)\n'
+printf '    terminal-kit theme auto           # Switch palette (auto|cyber|matrix|aurora|ember|synth|arch|debian|ubuntu|fedora|kali|random)\n'
+printf '    terminal-kit status               # Inspect detected terminal, distro, theme & learned commands\n'
 printf '    exec zsh                        # Launch Zsh with Cyber-HUD PS1 & smart suggestions\n'

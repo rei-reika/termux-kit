@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # =============================================================================
-# termux-kit Uninstaller
-# Cleanly removes termux-kit managed blocks, hooks, and binaries without
+# terminal-kit Uninstaller
+# Cleanly removes terminal-kit managed blocks, hooks, and binaries without
 # touching the rest of your dotfiles.
 # =============================================================================
 
@@ -38,24 +38,27 @@ remove_block() {
     mv "$tmp_f" "$target_file"
 }
 
-remove_block "$HOME/.zshrc"  "# >>> termux-kit >>>"        "# <<< termux-kit <<<"
-remove_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<"
-remove_block "$HOME/.bashrc" "# >>> termux-kit >>>"        "# <<< termux-kit <<<"
+remove_block "$HOME/.zshrc"  "# >>> terminal-kit >>>"        "# <<< terminal-kit <<<"
+remove_block "$HOME/.zshenv" "# >>> terminal-kit zshenv >>>" "# <<< terminal-kit zshenv <<<"
+remove_block "$HOME/.bashrc" "# >>> terminal-kit >>>"        "# <<< terminal-kit <<<"
+remove_block "$HOME/.zshrc"  "# >>> termux-kit >>>"          "# <<< termux-kit <<<"
+remove_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>"   "# <<< termux-kit zshenv <<<"
+remove_block "$HOME/.bashrc" "# >>> termux-kit >>>"          "# <<< termux-kit <<<"
 
 rm -f "$HOME/.termux/motd.sh" "$HOME/.termux/welcome.py" "$HOME/.termux/.welcome_device_cache"
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/welcome.py" "${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit/.welcome_device_cache"
-rm -rf "$HOME/.zsh/plugins/zsh-smart-suggest" "$HOME/.zsh/plugins/termux-kit-prompt"
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit/welcome.py" "${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit/.welcome_device_cache"
+rm -rf "$HOME/.zsh/plugins/zsh-smart-suggest" "$HOME/.zsh/plugins/terminal-kit-prompt" "$HOME/.zsh/plugins/termux-kit-prompt"
 
 for d in "${PREFIX:-/data/data/com.termux/files/usr}/bin" "/usr/local/bin" "$HOME/.local/bin"; do
-    rm -f "$d/welcome" "$d/termux-kit" 2>/dev/null || true
+    rm -f "$d/welcome" "$d/terminal-kit" "$d/termux-kit" 2>/dev/null || true
 done
 
-KIT_DIR="${TERMUX_KIT_HOME:-$HOME/.local/share/termux-kit}"
+KIT_DIR="${TERMINAL_KIT_HOME:-$HOME/.local/share/terminal-kit}"
 rm -rf "$KIT_DIR"
 
 if [ "$PURGE" -eq 1 ]; then
-    rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/zsh-smart" "$HOME/.termux/welcome.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit"
-    printf '✓ termux-kit uninstalled and personal suggestion database purged.\n'
+    rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/zsh-smart" "$HOME/.termux/welcome.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit"
+    printf '✓ terminal-kit uninstalled and personal suggestion database purged.\n'
 else
-    printf '✓ termux-kit uninstalled (personal frequency DB kept; pass --purge to remove it).\n'
+    printf '✓ terminal-kit uninstalled (personal frequency DB kept; pass --purge to remove it).\n'
 fi

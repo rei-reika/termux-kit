@@ -1,11 +1,11 @@
 #!/usr/bin/env sh
-# termux-kit — Unified CLI manager for Cyber-HUD Welcome & Personalized Zsh Suggestions
+# terminal-kit — Unified CLI manager for Cyber-HUD Welcome & Personalized Zsh Suggestions
 
 set -eu
 
-VERSION="1.5.0"
-REPO_URL="https://github.com/rei-reika/termux-kit"
-KIT_DIR="${TERMUX_KIT_HOME:-$HOME/.local/share/termux-kit}"
+VERSION="2.0.0"
+REPO_URL="https://github.com/rei-reika/terminal-kit"
+KIT_DIR="${TERMINAL_KIT_HOME:-$HOME/.local/share/terminal-kit}"
 
 is_termux() {
     [ -n "${PREFIX:-}" ] && case "$PREFIX" in *com.termux*) return 0 ;; esac
@@ -13,12 +13,12 @@ is_termux() {
 }
 
 resolve_conf_dir() {
-    if [ -n "${TERMUX_KIT_CONF_DIR:-}" ]; then
-        printf '%s' "$TERMUX_KIT_CONF_DIR"
+    if [ -n "${TERMINAL_KIT_CONF_DIR:-}" ]; then
+        printf '%s' "$TERMINAL_KIT_CONF_DIR"
     elif [ -d "$HOME/.termux" ] || is_termux; then
         printf '%s' "$HOME/.termux"
     else
-        printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/termux-kit"
+        printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/terminal-kit"
     fi
 }
 
@@ -71,10 +71,10 @@ detect_distro() {
 
 usage() {
     cat <<EOF
-termux-kit v${VERSION} — Cyber-HUD Welcome & Personalized Zsh Suggestions (Termux & Linux)
+terminal-kit v${VERSION} — Cyber-HUD Welcome & Personalized Zsh Suggestions (Termux & Linux)
 
 Usage:
-  termux-kit [command] [options]
+  terminal-kit [command] [options]
 
 Commands:
   welcome [opts]       Replay Cyber-HUD animation (--fast, --static, --theme, --anim, --distro)
@@ -85,8 +85,8 @@ Commands:
   stats                Show your top 15 personalized learned commands
   sync                 Re-sync personal suggestions from .zsh_history & .bash_history
   status               Show detected environment, terminal, distro, theme, animation, & stats
-  update               Update termux-kit to the latest version from GitHub
-  uninstall [--purge]  Remove termux-kit hooks and files cleanly
+  update               Update terminal-kit to the latest version from GitHub
+  uninstall [--purge]  Remove terminal-kit hooks and files cleanly
   version              Print version
   help                 Show this help
 EOF
@@ -96,7 +96,7 @@ cmd_welcome() {
     PY="$(find_python)"
     SCRIPT="$(find_welcome_script)"
     if [ -z "$PY" ] || [ -z "$SCRIPT" ]; then
-        printf 'termux-kit: python3 or welcome.py not found.\n' >&2
+        printf 'terminal-kit: python3 or welcome.py not found.\n' >&2
         exit 1
     fi
     exec "$PY" "$SCRIPT" "$@"
@@ -104,7 +104,7 @@ cmd_welcome() {
 
 cmd_theme() {
     if [ $# -lt 1 ]; then
-        printf 'Usage: termux-kit theme <auto|cyber|matrix|aurora|ember|synth|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|random>\n' >&2
+        printf 'Usage: terminal-kit theme <auto|cyber|matrix|aurora|ember|synth|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|random>\n' >&2
         exit 1
     fi
     cmd_welcome --set-theme "$1"
@@ -112,7 +112,7 @@ cmd_theme() {
 
 cmd_anim() {
     if [ $# -lt 1 ]; then
-        printf 'Usage: termux-kit anim <auto|matrix|warp|wave|glitch|random>\n' >&2
+        printf 'Usage: terminal-kit anim <auto|matrix|warp|wave|glitch|random>\n' >&2
         exit 1
     fi
     cmd_welcome --set-anim "$1"
@@ -120,7 +120,7 @@ cmd_anim() {
 
 cmd_distro() {
     if [ $# -lt 1 ]; then
-        printf 'Usage: termux-kit distro <auto|termux|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|linux>\n' >&2
+        printf 'Usage: terminal-kit distro <auto|termux|arch|debian|ubuntu|fedora|kali|alpine|mint|nixos|linux>\n' >&2
         exit 1
     fi
     cmd_welcome --set-distro "$1"
@@ -131,7 +131,7 @@ cmd_prompt() {
     case "$style" in
         hud|compact) ;;
         *)
-            printf 'Usage: termux-kit prompt <hud|compact>\n' >&2
+            printf 'Usage: terminal-kit prompt <hud|compact>\n' >&2
             printf '  hud      2-line Cyber-HUD PS1 (╭─ env ▸ path / ╰─❯)\n' >&2
             printf '  compact  1-line compact PS1 ([env] path ❯)\n' >&2
             exit 1
@@ -187,7 +187,7 @@ cmd_status() {
     welcome_hook="not installed"
     if [ -x "$HOME/.termux/motd.sh" ]; then
         welcome_hook="Termux MOTD (~/.termux/motd.sh)"
-    elif grep -qF "TERMUX_KIT_WELCOME_SHOWN" "$HOME/.zshrc" "$HOME/.bashrc" 2>/dev/null; then
+    elif grep -qF "TERMINAL_KIT_WELCOME_SHOWN" "$HOME/.zshrc" "$HOME/.bashrc" 2>/dev/null; then
         welcome_hook="Auto-welcome in ~/.zshrc & ~/.bashrc"
     fi
 
@@ -201,9 +201,9 @@ cmd_status() {
     fi
 
     prompt_status="not installed"
-    [ -f "$HOME/.zsh/plugins/termux-kit-prompt/cyber-prompt.zsh" ] && prompt_status="Cyber-HUD PS1 (style: $pstyle, Zsh+Bash)"
+    [ -f "$HOME/.zsh/plugins/terminal-kit-prompt/cyber-prompt.zsh" ] && prompt_status="Cyber-HUD PS1 (style: $pstyle, Zsh+Bash)"
 
-    printf 'termux-kit v%s\n' "$VERSION"
+    printf 'terminal-kit v%s\n' "$VERSION"
     printf '  Environment  : %s\n' "$env_name"
     printf '  Terminal     : %s\n' "$term_name"
     printf '  Shell        : %s\n' "${SHELL:-unknown}"
@@ -217,30 +217,30 @@ cmd_status() {
 
 cmd_stats() {
     if command -v zsh >/dev/null 2>&1; then
-        exec env TERMUX_KIT_NO_WELCOME=1 zsh -i -c 'smart-stats' </dev/null
+        exec env TERMINAL_KIT_NO_WELCOME=1 zsh -i -c 'smart-stats' </dev/null
     else
-        printf 'termux-kit: zsh not found.\n' >&2
+        printf 'terminal-kit: zsh not found.\n' >&2
         exit 1
     fi
 }
 
 cmd_sync() {
     if command -v zsh >/dev/null 2>&1; then
-        exec env TERMUX_KIT_NO_WELCOME=1 zsh -i -c 'smart-sync' </dev/null
+        exec env TERMINAL_KIT_NO_WELCOME=1 zsh -i -c 'smart-sync' </dev/null
     else
-        printf 'termux-kit: zsh not found.\n' >&2
+        printf 'terminal-kit: zsh not found.\n' >&2
         exit 1
     fi
 }
 
 cmd_update() {
     if [ -d "$KIT_DIR/.git" ]; then
-        printf 'Updating termux-kit in %s...\n' "$KIT_DIR"
+        printf 'Updating terminal-kit in %s...\n' "$KIT_DIR"
         git -C "$KIT_DIR" pull --ff-only
         exec sh "$KIT_DIR/install.sh" --yes --no-chsh
     else
         printf 'Re-fetching installer from %s...\n' "$REPO_URL"
-        exec sh -c "curl -fsSL https://raw.githubusercontent.com/rei-reika/termux-kit/main/install.sh | sh -s -- --yes --no-chsh"
+        exec sh -c "curl -fsSL https://raw.githubusercontent.com/rei-reika/terminal-kit/main/install.sh | sh -s -- --yes --no-chsh"
     fi
 }
 
@@ -248,7 +248,7 @@ cmd_uninstall() {
     if [ -f "$KIT_DIR/uninstall.sh" ]; then
         exec sh "$KIT_DIR/uninstall.sh" "$@"
     else
-        printf 'termux-kit: uninstall.sh not found in %s\n' "$KIT_DIR" >&2
+        printf 'terminal-kit: uninstall.sh not found in %s\n' "$KIT_DIR" >&2
         exit 1
     fi
 }
@@ -267,7 +267,7 @@ case "$SUBCMD" in
     status)        cmd_status "$@" ;;
     update)        cmd_update "$@" ;;
     uninstall)     cmd_uninstall "$@" ;;
-    -v|--version|version) printf 'termux-kit %s\n' "$VERSION" ;;
+    -v|--version|version) printf 'terminal-kit %s\n' "$VERSION" ;;
     -h|--help|help) usage ;;
     *)
         printf 'Unknown command: %s\n\n' "$SUBCMD" >&2
