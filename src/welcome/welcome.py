@@ -1215,16 +1215,33 @@ def render_frame(
 
 
 # ---------------------------------------------------------------------------
-# Animation Loop with Safe Terminal Handling & Instant Keypress Skip
+# Animation Loop (Foreground Interactive + Non-Blocking Async Mode!)
 # ---------------------------------------------------------------------------
-def run_animation(
-    theme_name: str,
-    anim_name: str,
-    distro_name: str | None,
-    duration: float,
-    static: bool,
-    clear: bool,
-) -> None:
+def _tty_pid_file() -> Path:
+    """Return a per-TTY PID file path so Zsh/Bash preexec can stop async animation on Enter."""
+    try:
+        tty_name = os.ttyname(sys.stdout.fileno())
+    except Exception:
+        tty_name = "tty"
+    safe = tty_name.strip("/").replace("/", "-") or "tty"
+    tmp_base = Path(os.environ.get("TMPDIR", "/tmp"))
+    if not tmp_base.exists():
+        tmp_base = Path("/tmp")
+    return tmp_base / f"termux-kit-anim-{os.getuid()}-{safe}.pid"
+
+
+def _stop_existing_async_anim(pid_file: Path) -> None:
+    try:
+        if pid_file.exists():
+            old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+            if old_pid > 1 and old_pid != os.getpid():
+                os.kill(old_pid, signal.SIGTERM)
+            pid_file.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _resolve_render_params(theme_name: str, anim_name: str, distro_name: str | None) -> tuple[dict, dict, str]:
     tel = collect_telemetry(distro_override=None if distro_name in (None, "auto") else distro_name)
     distro_spec = DISTRO_LOGOS.get(tel["distro"], DISTRO_LOGOS["linux"])
 
@@ -1240,6 +1257,179 @@ def run_animation(
         anim_style = random.choice(ANIM_STYLES)
     else:
         anim_style = anim_name if anim_name in ANIM_STYLES else "matrix"
+
+    return tel, theme, anim_style
+
+
+def run_async_launch(
+    theme_name: str,
+    anim_name: str,
+    distro_name: str | None,
+    duration: float,
+    clear: bool,
+) -> None:
+    """
+    Non-blocking startup mode:
+    1) Reserves the exact banner height at rows 1..H synchronously (<20ms) and positions cursor at row H+1
+       so PS1 appears IMMEDIATELY with zero waiting.
+    2) Spawns a detached background worker that animates rows 1..H via atomic DEC save/restore cursor
+       (\\0337 ... \\0338) without touching stdin or anything below row H.
+    """
+    if not sys.stdout.isatty():
+        return
+
+    cols, rows = shutil.get_terminal_size((80, 24))
+    tel, theme, anim_style = _resolve_render_params(theme_name, anim_name, distro_name)
+    rng = random.Random()
+    rng_seed_cells = [[rng.random() for _ in range(64)] for _ in range(8)]
+    rain_cols = [(rng.uniform(0.75, 1.45), rng.uniform(0.0, 10.0)) for _ in range(64)]
+
+    # Check banner height against terminal height; if terminal is too short, paint static instantly
+    sample_final = render_frame(1.0, cols, theme, tel, rng_seed_cells, rain_cols, is_final=True, anim_style=anim_style)
+    banner_lines = sample_final.split("\n")
+    banner_h = len(banner_lines)
+
+    if rows < banner_h + 4 or duration <= 0:
+        if clear:
+            sys.stdout.write("\033[2J\033[H")
+        sys.stdout.write(sample_final)
+        sys.stdout.flush()
+        return
+
+    pid_file = _tty_pid_file()
+    _stop_existing_async_anim(pid_file)
+
+    # Synchronously clear + paint frame 0 so exact rows 1..H are reserved and cursor sits cleanly at row H+1
+    frame0 = render_frame(0.02, cols, theme, tel, rng_seed_cells, rain_cols, is_final=False, anim_style=anim_style)
+    prefix = "\033[2J\033[H" if clear else ""
+    cleaned0 = "\n".join(line + "\033[K" for line in frame0.split("\n"))
+    sys.stdout.write(prefix + cleaned0)
+    sys.stdout.flush()
+
+    # Fork a detached background worker to animate rows 1..H while PS1 accepts input at row H+1!
+    try:
+        tty_path = os.ttyname(sys.stdout.fileno())
+    except Exception:
+        tty_path = "/dev/tty"
+
+    pid = os.fork()
+    if pid > 0:
+        # Parent exits immediately -> shell renders PS1 right away!
+        return
+
+    # Detached background animator child
+    try:
+        os.setsid()
+        # Detach stdio completely so shell owns stdin/stdout/stderr with zero contention
+        devnull = os.open(os.devnull, os.O_RDWR)
+        os.dup2(devnull, 0)
+        os.dup2(devnull, 1)
+        os.dup2(devnull, 2)
+        if devnull > 2:
+            os.close(devnull)
+
+        tty_fd = os.open(tty_path, os.O_WRONLY | os.O_NOCTTY)
+        try:
+            pid_file.write_text(str(os.getpid()), encoding="utf-8")
+        except Exception:
+            pass
+
+        stop_flag = False
+
+        def _on_stop(_sig, _frame):
+            nonlocal stop_flag
+            stop_flag = True
+
+        signal.signal(signal.SIGTERM, _on_stop)
+        signal.signal(signal.SIGUSR1, _on_stop)
+        signal.signal(signal.SIGHUP, _on_stop)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+        fps = 30.0
+        frame_dt = 1.0 / fps
+        start_t = time.perf_counter()
+
+        def write_atomic(frame_text: str) -> None:
+            # Strip trailing empty newline so we ONLY overwrite rows 1..banner_h-1 and never scroll!
+            flines = frame_text.split("\n")
+            if flines and flines[-1] == "":
+                flines = flines[:-1]
+            # Position explicitly line-by-line from row 1 using \033[r;1H inside \0337...\0338
+            # Never emits \033[J so PS1 and smart-suggest below are 100% untouched!
+            chunks = ["\0337\033[?25l"]
+            for idx, ln in enumerate(flines, start=1):
+                chunks.append(f"\033[{idx};1H{ln}\033[K")
+            chunks.append(RESET + "\0338\033[?25h")
+            payload = "".join(chunks).encode("utf-8", "replace")
+            os.write(tty_fd, payload)
+
+        while not stop_flag:
+            now = time.perf_counter()
+            elapsed = now - start_t
+            progress = min(1.0, elapsed / duration)
+
+            # Abort gracefully if terminal width changed dramatically mid-animation
+            try:
+                cur_cols = os.get_terminal_size(tty_fd).columns
+                if cur_cols != cols:
+                    break
+            except Exception:
+                pass
+
+            frame_str = render_frame(
+                progress=progress,
+                cols=cols,
+                theme=theme,
+                tel=tel,
+                rng_seed_cells=rng_seed_cells,
+                rain_cols=rain_cols,
+                is_final=False,
+                anim_style=anim_style,
+            )
+            write_atomic(frame_str)
+
+            if progress >= 1.0:
+                break
+
+            next_tick = start_t + (int(elapsed / frame_dt) + 1) * frame_dt
+            wait_s = max(0.0, next_tick - time.perf_counter())
+            if wait_s > 0:
+                time.sleep(wait_s)
+
+        if not stop_flag:
+            final_frame = render_frame(
+                progress=1.0,
+                cols=cols,
+                theme=theme,
+                tel=tel,
+                rng_seed_cells=rng_seed_cells,
+                rain_cols=rain_cols,
+                is_final=True,
+                anim_style=anim_style,
+            )
+            write_atomic(final_frame)
+
+        os.close(tty_fd)
+    except Exception:
+        pass
+    finally:
+        try:
+            if pid_file.exists() and pid_file.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                pid_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+        os._exit(0)
+
+
+def run_animation(
+    theme_name: str,
+    anim_name: str,
+    distro_name: str | None,
+    duration: float,
+    static: bool,
+    clear: bool,
+) -> None:
+    tel, theme, anim_style = _resolve_render_params(theme_name, anim_name, distro_name)
 
     cols = shutil.get_terminal_size((80, 24)).columns
 
@@ -1363,6 +1553,7 @@ def main() -> None:
     parser.add_argument("--set-distro", choices=valid_distros, default=None, help="Save default distro logo override")
     parser.add_argument("--fast", action="store_true", help="Snappy 1.1s animation mode")
     parser.add_argument("--static", action="store_true", help="Render final HUD immediately without animation")
+    parser.add_argument("--async", dest="async_mode", action="store_true", help="Non-blocking mode: render PS1 immediately while banner animates above")
     parser.add_argument("--no-clear", action="store_true", help="Do not clear screen before rendering")
     parser.add_argument("--width", type=int, default=None, help="Simulate a specific terminal width")
     args = parser.parse_args()
@@ -1389,15 +1580,21 @@ def main() -> None:
 
     duration = 1.1 if args.fast else 2.2
 
+    def _dispatch() -> None:
+        if args.async_mode and not args.static:
+            run_async_launch(theme_name, anim_name, distro_name, duration, clear=not args.no_clear)
+        else:
+            run_animation(theme_name, anim_name, distro_name, duration, static=args.static, clear=not args.no_clear)
+
     if args.width is not None:
         orig_gts = shutil.get_terminal_size
         shutil.get_terminal_size = lambda fallback=(80, 24): os.terminal_size((args.width, fallback[1]))
         try:
-            run_animation(theme_name, anim_name, distro_name, duration, static=args.static, clear=not args.no_clear)
+            _dispatch()
         finally:
             shutil.get_terminal_size = orig_gts
     else:
-        run_animation(theme_name, anim_name, distro_name, duration, static=args.static, clear=not args.no_clear)
+        _dispatch()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # =============================================================================
-# termux-kit Installer (v1.4.0)
+# termux-kit Installer (v1.5.0)
 # Auto-detects Android Termux, PRoot-Distro, WSL, and Native Linux desktops!
 # Auto-detects terminal emulators, Linux distro, and package manager.
 #
@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
             ;;
         -h|--help)
             cat <<EOF
-termux-kit installer (v1.4.0)
+termux-kit installer (v1.5.0)
 
 Options:
   --welcome-only     Install only the Cyber-HUD welcome animation
@@ -384,21 +384,21 @@ typeset -U path PATH
 [[ -r \"\$HOME/.zsh/plugins/termux-kit-prompt/migrated-paths.zsh\" ]] && source \"\$HOME/.zsh/plugins/termux-kit-prompt/migrated-paths.zsh\" 2>/dev/null || true"
     upsert_block "$HOME/.zshenv" "# >>> termux-kit zshenv >>>" "# <<< termux-kit zshenv <<<" "$ZSHENV_BLOCK"
 
-    # Interactive welcome hook for Native Linux / PRoot / WSL (Termux already uses ~/.termux/motd.sh)
+    # Interactive non-blocking welcome hook for Native Linux / PRoot / WSL (PS1 appears immediately!)
     LINUX_WELCOME_ZSH=""
     LINUX_WELCOME_BASH=""
     if [ "$INSTALL_WELCOME" -eq 1 ] && ! is_termux; then
         LINUX_WELCOME_ZSH="
-# Auto-play Linux Distro Cyber-HUD welcome once per interactive terminal session
+# Auto-play Linux Distro Cyber-HUD welcome non-blocking (PS1 appears immediately!)
 if [[ -t 0 && -t 1 && -z \"\${TERMUX_KIT_WELCOME_SHOWN:-}\" && \"\${TERMUX_KIT_NO_WELCOME:-0}\" != \"1\" && -z \"\${CI:-}\" && \"\${SHLVL:-1}\" -le 2 && -f \"$WELCOME_SCRIPT\" ]]; then
     export TERMUX_KIT_WELCOME_SHOWN=1
-    python3 \"$WELCOME_SCRIPT\"
+    python3 \"$WELCOME_SCRIPT\" --async
 fi"
         LINUX_WELCOME_BASH="
-# Auto-play Linux Distro Cyber-HUD welcome once per interactive terminal session
+# Auto-play Linux Distro Cyber-HUD welcome non-blocking (PS1 appears immediately!)
 if [ -t 0 ] && [ -t 1 ] && [ -z \"\${TERMUX_KIT_WELCOME_SHOWN:-}\" ] && [ \"\${TERMUX_KIT_NO_WELCOME:-0}\" != \"1\" ] && [ -z \"\${CI:-}\" ] && [ \"\${SHLVL:-1}\" -le 2 ] && [ -f \"$WELCOME_SCRIPT\" ]; then
     export TERMUX_KIT_WELCOME_SHOWN=1
-    python3 \"$WELCOME_SCRIPT\"
+    python3 \"$WELCOME_SCRIPT\" --async
 fi"
     fi
 
@@ -458,17 +458,17 @@ fi${LINUX_WELCOME_BASH}"
         fi
     fi
 elif [ "$INSTALL_WELCOME" -eq 1 ] && ! is_termux; then
-    # Even with --welcome-only on Native Linux, wire interactive startup welcome cleanly!
+    # Even with --welcome-only on Native Linux, wire non-blocking startup welcome cleanly!
     LINUX_ONLY_HOOK="if [ -t 0 ] && [ -t 1 ] && [ -z \"\${TERMUX_KIT_WELCOME_SHOWN:-}\" ] && [ \"\${TERMUX_KIT_NO_WELCOME:-0}\" != \"1\" ] && [ -z \"\${CI:-}\" ] && [ \"\${SHLVL:-1}\" -le 2 ] && [ -f \"$WELCOME_SCRIPT\" ]; then
     export TERMUX_KIT_WELCOME_SHOWN=1
-    python3 \"$WELCOME_SCRIPT\"
+    python3 \"$WELCOME_SCRIPT\" --async
 fi"
     upsert_block "$HOME/.bashrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$LINUX_ONLY_HOOK"
     [ -f "$HOME/.zshrc" ] && upsert_block "$HOME/.zshrc" "# >>> termux-kit >>>" "# <<< termux-kit <<<" "$LINUX_ONLY_HOOK"
 fi
 
 printf '\n'
-ok "termux-kit v1.4.0 installed for ${ENV_LABEL} (${ACTIVE_TERM})!"
+ok "termux-kit v1.5.0 installed for ${ENV_LABEL} (${ACTIVE_TERM})!"
 printf '  Try now:\n'
 printf '    termux-kit welcome              # Play auto-detected distro Cyber-HUD animation\n'
 printf '    termux-kit anim warp            # Switch animation (auto|matrix|warp|wave|glitch|random)\n'

@@ -88,10 +88,29 @@ if [ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]; then
         fi
     }
 
+    # Stop background async welcome animator cleanly on first executed command (0-fork fast path!)
+    _TK_BASH_PIDFILE=""
+    _tk_tty_raw="$(tty 2>/dev/null || true)"
+    if [ -n "$_tk_tty_raw" ] && [ "$_tk_tty_raw" != "not a tty" ]; then
+        _tk_tty_id="${_tk_tty_raw#/}"
+        _tk_tty_id="${_tk_tty_id//\//-}"
+        _TK_BASH_PIDFILE="${TMPDIR:-/tmp}/termux-kit-anim-${UID:-$(id -u)}-${_tk_tty_id}.pid"
+    fi
+    unset _tk_tty_raw _tk_tty_id
+
+    _tk_bash_stop_async_welcome() {
+        [ -n "$_TK_BASH_PIDFILE" ] && [ -r "$_TK_BASH_PIDFILE" ] || return 0
+        local apid
+        read -r apid < "$_TK_BASH_PIDFILE" 2>/dev/null || true
+        [ -n "$apid" ] && kill -TERM "$apid" 2>/dev/null || true
+        rm -f "$_TK_BASH_PIDFILE" 2>/dev/null || true
+    }
+
     case "${PROMPT_COMMAND:-}" in
         *_tk_bash_ps1*) ;;
         "") PROMPT_COMMAND="_tk_bash_ps1" ;;
         *)  PROMPT_COMMAND="_tk_bash_ps1; ${PROMPT_COMMAND}" ;;
     esac
+    trap '_tk_bash_stop_async_welcome' DEBUG
     _tk_bash_ps1
 fi

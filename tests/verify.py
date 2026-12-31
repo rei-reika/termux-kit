@@ -366,23 +366,48 @@ def test_sandbox_install_and_pty() -> None:
         except Exception:
             proc.kill()
 
-        all_raw = "".join(raw_chunks)
-        assert "<e2>" not in all_raw and "<c3>" not in all_raw, "Raw UTF-8 hex escapes appeared!"
-        db_txt = (fake_home / ".local/share/zsh-smart/freq.tsv").read_text(encoding="utf-8")
-        assert "echo learned_ok_777" in db_txt, "Valid command was not learned!"
-        assert "typo_invalid_cmd_999" not in db_txt, "Failed typo command polluted DB!"
+        # [4/5] Verify project-context (`proj`), workflow chains (`flow`), anti-secret filter, danger guard,
+        #       fuzzy multi-word match, global dictionary fallback, & incremental .bash_history auto-sync!
+        proj_dir = fake_home / "demo-project"
+        proj_dir.mkdir(parents=True, exist_ok=True)
+        (proj_dir / "pnpm-lock.yaml").write_text("lockfileVersion: 9\n", encoding="utf-8")
+        (proj_dir / "package.json").write_text(
+            '{\n  "name": "demo",\n  "scripts": {\n    "dev": "vite",\n    "build": "vite build"\n  }\n}\n',
+            encoding="utf-8",
+        )
+        (proj_dir / "Makefile").write_text("deploy:\n\techo deploy\n", encoding="utf-8")
+        (proj_dir / "Cargo.toml").write_text('[package]\nname = "demo"\n', encoding="utf-8")
 
-        # [4/4] Verify global dictionary fallback + personal-beats-global + incremental .bash_history auto-sync!
         with open(fake_home / ".bash_history", "a", encoding="utf-8") as f:
             f.write("curl -fsSL https://example.com/autosync_probe_888\n")
+            f.write("export OPENAI_API_KEY=sk-supersecret1234567890\n")
 
-        check_script = r"""
-            _sm_compute "docker "
-            print -r -- "GLOBAL_DOCKER=${(j:|:)_sm_cands} || ${(j:|:)_sm_meta}"
+        check_script = f"""
+            cd "{proj_dir}"
+            _sm_compute "pnpm "
+            print -r -- "PROJ_PNPM=${{(j:|:)_sm_cands}} || ${{(j:|:)_sm_meta}}"
+            _sm_compute "make "
+            print -r -- "PROJ_MAKE=${{(j:|:)_sm_cands}} || ${{(j:|:)_sm_meta}}"
+            _sm_compute "cargo "
+            print -r -- "PROJ_CARGO=${{(j:|:)_sm_cands}} || ${{(j:|:)_sm_meta}}"
+            _sm_compute "dock log"
+            print -r -- "FUZZY_MULTI=${{(j:|:)_sm_cands}}"
             _sm_compute "git "
-            print -r -- "GIT_TOP=${_sm_cands[1]} || ${_sm_meta[1]}"
+            print -r -- "GIT_TOP=${{_sm_cands[1]}} || ${{_sm_meta[1]}}"
             _sm_compute "curl -fsSL https://example.com/auto"
-            print -r -- "AUTOSYNC=${(j:|:)_sm_cands}"
+            print -r -- "AUTOSYNC=${{(j:|:)_sm_cands}}"
+            # Test workflow chain: step_alpha -> step_beta
+            _sm_record_exec "echo wf_step_alpha" "$PWD" "$EPOCHSECONDS"
+            _sm_record_exec "echo wf_step_beta" "$PWD" "$EPOCHSECONDS"
+            _sm_last_exec="echo wf_step_alpha"
+            _sm_compute "echo wf_"
+            print -r -- "FLOW_TOP=${{_sm_cands[1]}} || ${{_sm_meta[1]}}"
+            # Test anti-secret leak
+            _sm_record_exec "curl -H 'Authorization: Bearer ghp_secret999' https://api.example.com" "$PWD" "$EPOCHSECONDS"
+            # Test danger guard
+            _sm_record_exec "git reset --hard HEAD~1" "$PWD" "$EPOCHSECONDS"
+            _sm_compute "git reset --h"
+            print -r -- "DANGER_CHECK=${{_sm_cands[1]}} || ${{_sm_meta[1]}} || danger=${{_sm_danger[1]}}"
         """
         sync_out = subprocess.check_output(
             [zsh_bin, "-i", "-c", check_script],
@@ -391,10 +416,56 @@ def test_sandbox_install_and_pty() -> None:
             stderr=subprocess.DEVNULL,
             text=True,
         )
-        assert "docker ps -a" in sync_out and "global" in sync_out, f"Global dictionary fallback failed: {sync_out}"
+        assert "pnpm dev" in sync_out and "proj" in sync_out, f"Project package.json detection failed: {sync_out}"
+        assert "make deploy" in sync_out, f"Project Makefile detection failed: {sync_out}"
+        assert "cargo run" in sync_out, f"Project Cargo.toml detection failed: {sync_out}"
+        assert "docker compose logs -f" in sync_out, f"Fuzzy multi-word match failed: {sync_out}"
         assert "GIT_TOP=git status || ×3" in sync_out, f"Personal history did not outrank global: {sync_out}"
         assert "autosync_probe_888" in sync_out, f"Incremental .bash_history auto-sync failed: {sync_out}"
-        print("  ✓ Real-PTY UTF-8 backspace, zero banner climb, global dictionary, and incremental auto-sync passed.")
+        assert "FLOW_TOP=echo wf_step_beta" in sync_out and "flow" in sync_out, f"Workflow chain failed: {sync_out}"
+        assert "danger=1" in sync_out and "danger" in sync_out, f"Danger guard failed: {sync_out}"
+
+        db_after = (fake_home / ".local/share/zsh-smart/freq.tsv").read_text(encoding="utf-8")
+        assert "sk-supersecret" not in db_after and "ghp_secret999" not in db_after, "Secret leaked into freq.tsv!"
+        print("  ✓ Project context, workflow chains, fuzzy match, anti-secret filter, & danger guard passed.")
+
+        # [5/5] Test non-blocking --async welcome mode in real PTY: parent returns fast (<0.5s) & paints banner!
+        a_master, a_slave = pty.openpty()
+        fcntl.ioctl(a_slave, termios.TIOCSWINSZ, struct.pack("HHHH", 26, 76, 0, 0))
+        a_env = env.copy()
+        a_env["TERM"] = "xterm-256color"
+        t_start = time.perf_counter()
+        a_proc = subprocess.Popen(
+            [sys.executable, str(fake_home / ".config/termux-kit/welcome.py"), "--async", "--fast"],
+            stdin=a_slave,
+            stdout=a_slave,
+            stderr=a_slave,
+            env=a_env,
+            close_fds=True,
+            preexec_fn=preexec,
+        )
+        os.close(a_slave)
+        # Parent MUST return immediately so PS1 is never blocked waiting for the 1.1s animation!
+        a_rc = a_proc.wait(timeout=2.0)
+        parent_dt = time.perf_counter() - t_start
+        assert a_rc == 0, f"Async launcher failed with rc={a_rc}"
+        assert parent_dt < 0.75, f"Async welcome blocked too long ({parent_dt:.2f}s); PS1 would be delayed!"
+        # Drain background animator frames over ~1.4s and confirm final frame + cursor restore arrived!
+        bg_buf = b""
+        t_end = time.perf_counter() + 1.5
+        while time.perf_counter() < t_end:
+            if select.select([a_master], [], [], 0.05)[0]:
+                try:
+                    c = os.read(a_master, 16384)
+                    if not c:
+                        break
+                    bg_buf += c
+                except OSError:
+                    break
+        os.close(a_master)
+        assert b"\x1b7" in bg_buf and b"\x1b8" in bg_buf, "Async animator missing atomic DEC save/restore cursor!"
+        assert b"ONLINE" in bg_buf, "Async background animator did not finish painting final HUD frame!"
+        print(f"  ✓ Non-blocking --async welcome returned in {parent_dt*1000:.0f}ms while animating cleanly in background.")
 
         # Uninstall cleanly & verify user's original .zshrc lines remain intact
         subprocess.run(

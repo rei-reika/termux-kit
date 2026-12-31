@@ -38,17 +38,22 @@ Zero bloat, zero external servers, pure Python 3 + pure Zsh (<2 ms per keystroke
   - Plus `auto` (picks each distro's signature animation) and `random` (fresh effect every open!).
 - **13 built-in palettes (`--theme`)**: `auto`, `cyber`, `matrix`, `aurora`, `ember`, `synth`, `arch`, `debian`, `ubuntu`, `fedora`, `kali`, `alpine`, `mint`, `nixos`, `random`.
 - **Auto-responsive & skippable**: adapts cleanly across wide (`>=60` cols), portrait (`38–59` cols), and narrow (`<38` cols) screens; press any key (or `Ctrl+C`) to skip immediately.
+- **Non-blocking startup (`--async`)**: `PS1` appears **immediately** so you can start typing right away while the Cyber-HUD animates smoothly above your prompt via atomic cursor save/restore (`\0337...\0338`) — and automatically yields if you execute a command early!
 - **Auto-wired startup hooks**: uses native `~/.termux/motd.sh` on Android Termux, and a safe once-per-session interactive hook in `~/.zshrc` / `~/.bashrc` on Native Linux / PRoot / WSL (uses clean XDG `~/.config/termux-kit/`, never breaks `scp`/pipes/CI; opt-out with `export TERMUX_KIT_NO_WELCOME=1`).
 
 ### 2. Personalized Smart Suggestions (`zsh-smart-suggest`)
-- **4-tier probability ranking** — YOUR habits always come first, with curated global essentials filling empty slots:
-  1. **Personal Frecency (`×N`, `×N here`)**: ranked by **execution frequency** × **recency** + boost for commands frequently run in the **current folder (`here`)**.
+- **5-tier context-aware ranking** — YOUR habits and current project always come first:
+  1. **Personal Frecency + Workflow Chains (`×N`, `×N here`, `×N flow`)**: ranked by **execution frequency** × **recency** + **current folder boost (`here`)** + **Markov workflow prediction (`flow`)** learning which command you usually run next after the previous one (e.g. `git add .` → `git commit` → `git push`).
   2. **Personal Next-Word Stems (`×N next`)**: automatically learns multi-word continuations (e.g. `pkg install`, `git commit`) when arguments vary.
-  3. **Personal Keyword Matches (`×N match`)**: recalls matching personal commands when you type a middle keyword.
-  4. **Curated Global Dictionary (`global`)**: ~190 high-utility everyday commands (Termux, PRoot, Git, GitHub CLI, Python, Node/npm, Docker, SSH, FFmpeg, Tmux, Linux tools) shown strictly below your personal matches — and once you run any global command successfully, it graduates automatically into your personal model! (Add your own entries in `~/.config/termux-kit/custom-commands.txt`, or disable via `export SMART_SUGGEST_GLOBAL=0`.)
+  3. **Context-Aware Project Commands (`proj`)**: automatically scans the current directory (`package.json` scripts with npm/pnpm/bun/yarn detection, `Makefile`, `justfile`, Python `.venv`/`pyproject.toml`, `Cargo.toml`, `go.mod`, `docker-compose.yml`) on `cd` with 0 ms overhead per keystroke.
+  4. **Fuzzy Multi-Word Matches (`×N match`)**: typing partial words like `dock log` immediately recalls `docker compose logs -f`.
+  5. **Curated Global Dictionary (`global`)**: ~190 high-utility everyday commands shown strictly below your personal & project matches — graduating automatically into your personal model once executed. (Add custom entries in `~/.config/termux-kit/custom-commands.txt`, or disable via `export SMART_SUGGEST_GLOBAL=0`.)
+- **Built-in Security & Safety Guards**:
+  - **Anti-Secret Leak**: automatically refuses to save commands containing `API_KEY=`, `TOKEN=`, `PASSWORD=`, `Bearer `, `ghp_`, `sk-`, `AIza`, `AKIA`, or inline URL credentials into `freq.tsv` / `chains.tsv`.
+  - **Destructive Command Guard (`⚠ danger`)**: flags dangerous commands (`rm -rf /`, `git reset --hard`, `git push -f`, `dd if=`, `chmod -R 777`, etc.) in red, deprioritizes them, and **never** auto-ghosts them at #1 so fast `→` + `Enter` typing stays safe.
 - **Incremental Auto-Sync & Cross-Tab Live Sync**:
   - Automatically absorbs new entries from `~/.bash_history` on every new Zsh session without losing personal counts or folder boosts.
-  - Automatically reloads & safe-merges across multiple open Termux tabs whenever another tab learns a new command.
+  - Automatically reloads & safe-merges across multiple open terminal tabs whenever another tab learns a new command.
   - **Self-learning & anti-typo**: learns every successful command (`exit 0`) live, and ignores failed typos (`exit != 0`).
 - **Editor-grade UI & zero cursor-climbing bugs**:
   - Inline gray **ghost-text** for the #1 highest-probability continuation + **Top 5 ranked dropdown** rendered natively inside Zsh `POSTDISPLAY` (never corrupts banners above the prompt).

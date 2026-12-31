@@ -129,6 +129,19 @@ if [[ "${TERMUX_KIT_NO_PROMPT:-0}" != "1" ]]; then
         RPROMPT=""
     }
 
+    # Stop background async welcome animator cleanly the moment user executes a command
+    _tk_stop_async_welcome() {
+        local tty_id="${${TTY#/}//\//-}"
+        [[ -z "$tty_id" ]] && return 0
+        local pfile="${TMPDIR:-/tmp}/termux-kit-anim-${UID}-${tty_id}.pid"
+        if [[ -r "$pfile" ]]; then
+            local apid="$(< "$pfile")"
+            [[ "$apid" == <-> ]] && kill -TERM "$apid" 2>/dev/null || true
+            rm -f "$pfile" 2>/dev/null || true
+        fi
+    }
+
+    add-zsh-hook preexec _tk_stop_async_welcome
     add-zsh-hook precmd vcs_info
     add-zsh-hook precmd _tk_refresh_ps1
     _tk_refresh_ps1
